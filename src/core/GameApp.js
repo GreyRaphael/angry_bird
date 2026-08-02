@@ -1,0 +1,396 @@
+import Matter from 'matter-js';
+import { PhysicsWorld } from './PhysicsWorld.js';
+import { Slingshot } from '../game/Slingshot.js';
+import { ParticleSystem } from '../game/ParticleSystem.js';
+import { SoundSynthesizer } from '../audio/SoundSynthesizer.js';
+import { LevelManager } from '../levels/LevelManager.js';
+import { LevelEditor } from '../ui/LevelEditor.js';
+import { UIManager } from '../ui/UIManager.js';
+import { BASE_GROUND_Y } from '../levels/LevelData.js';
+
+import { RedBird, ChuckBird, BombBird, BluesBird } from '../game/BirdTypes.js';
+import { Block } from '../game/Block.js';
+import { Pig } from '../game/Pig.js';
+
+export class GameApp {
+  constructor() {
+    this.canvas = document.getElementById('game-canvas');
+    this.particleCanvas = document.getElementById('particle-canvas');
+    this.ctx = this.canvas.getContext('2d');
+
+    this.physics = new PhysicsWorld();
+    this.particles = new ParticleSystem(this.particleCanvas);
+    this.sound = new SoundSynthesizer();
+    this.levelManager = new LevelManager();
+
+    this.slingshot = new Slingshot(220, 520);
+    this.ui = new UIManager(this);
+    this.editor = new LevelEditor(this.canvas, this);
+
+    this.birdsQueue = [];
+    this.activeBird = null;
+    this.blocks = [];
+    this.pigs = [];
+
+    this.score = 0;
+    this.pigScore = 0;
+    this.isEvaluating = false;
+    this.evalTimer = 0;
+    this.loadTime = 0; // 静置缓冲时间防止开局破损
+
+    this.initCanvasSize();
+    this.setupEventListeners();
+    this.setupPhysicsCallbacks();
+  }
+
+  initCanvasSize() {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+
+    this.canvas.width = width;
+    this.canvas.height = height;
+    this.particles.resize(width, height);
+
+    const groundY = height - 90;
+    this.physics.initBounds(width, height);
+    this.slingshot.anchor = { x: 220, y: groundY - 100 };
+  }
+
+  setupEventListeners() {
+    window.addEventListener('resize', () => {
+      this.initCanvasSize();
+      this.restartCurrentLevel();
+    });
+
+    const onPointerDown = (e) => {
+      this.sound.ensureContext();
+      const x = e.clientX || (e.touches && e.touches[0].clientX);
+      const y = e.clientY || (e.touches && e.touches[0].clientY);
+
+      if (this.editor.active) {
+        this.editor.handleCanvasClick(x, y);
+        return;
+      }
+
+      if (this.slingshot.handlePointerDown(x, y)) {
+        return;
+      }
+
+      if (this.activeBird && this.activeBird.state === 'flying') {
+        this.triggerBirdAbility(this.activeBird);
+      }
+    };
+
+    const onPointerMove = (e) => {
+      if (this.editor.active) return;
+      const x = e.clientX || (e.touches && e.touches[0].clientX);
+      const y = e.clientY || (e.touches && e.touches[0].clientY);
+      this.slingshot.handlePointerMove(x, y);
+    };
+
+    const onPointerUp = () => {
+      if (this.editor.active) return;
+      this.slingshot.handlePointerUp();
+    };
+
+    this.canvas.addEventListener('mousedown', onPointerDown);
+    this.canvas.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mouseup', onPointerUp);
+
+    this.canvas.addEventListener('touchstart', onPointerDown, { passive: true });
+    this.canvas.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('touchend', onPointerUp);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        if (this.activeBird && this.activeBird.state === 'flying') {
+          this.triggerBirdAbility(this.activeBird);
+        }
+      }
+    });
+
+    this.slingshot.onStretchCallback = (tension) => {
+      this.sound.playSlingshotStretch(tension);
+    };
+
+    this.slingshot.onLaunchCallback = (bird) => {
+      this.sound.playSwoosh();
+      this.activeBird = bird;
+      this.isEvaluating = true;
+      this.evalTimer = Date.now();
+    };
+  }
+
+  setupPhysicsCallbacks() {
+    this.physics.onCollisionCallback = (bodyA, bodyB, impulse, speed) => {
+      // 刚加载前 600ms 属于静止微调状态，忽略开局破坏
+      if (Date.now() - this.loadTime < 600) return;
+      if (impulse < 1.5) return;
+
+      const block = this.blocks.find(b => b.body === bodyA || b.body === bodyB);
+      if (block) {
+        this.sound.playImpact(block.material, impulse);
+        const pos = block.body.position;
+        this.particles.addDebris(pos.x, pos.y, block.getMaterialConfig(block.material).color, Math.min(Math.round(impulse * 2), 10));
+
+        if (block.takeDamage(impulse * 12)) {
+          Matter.World.remove(this.physics.world, block.body);
+          this.blocks = this.blocks.filter(b => b !== block);
+          this.score += 500;
+          this.ui.updateHUD(this.levelManager.getCurrentLevel().name, this.score);
+        }
+      }
+
+      const pig = this.pigs.find(p => p.body === bodyA || p.body === bodyB);
+      if (pig) {
+        if (pig.takeDamage(impulse * 18)) {
+          this.sound.playPigPop();
+          const pos = pig.body.position;
+          this.particles.addExplosion(pos.x, pos.y);
+          this.particles.addFloatingScore(pos.x, pos.y, pig.scoreValue);
+
+          Matter.World.remove(this.physics.world, pig.body);
+          this.pigs = this.pigs.filter(p => p !== pig);
+
+          this.score += pig.scoreValue;
+          this.pigScore += pig.scoreValue;
+          this.ui.updateHUD(this.levelManager.getCurrentLevel().name, this.score);
+        }
+      }
+    };
+  }
+
+  triggerBirdAbility(bird) {
+    if (!bird || !bird.triggerAbility()) return;
+
+    if (bird.type === 'yellow') {
+      this.sound.playBoost();
+      const pos = bird.body.position;
+      for (let i = 0; i < 15; i++) {
+        this.particles.addTrailParticle(pos.x, pos.y, '#f59e0b');
+      }
+    } else if (bird.type === 'black') {
+      this.sound.playExplosion();
+      const pos = bird.body.position;
+      this.particles.addExplosion(pos.x, pos.y);
+      this.physics.applyExplosionForce(pos, 220, 0.35);
+    } else if (bird.type === 'blue') {
+      this.sound.playSplit();
+      const pos = bird.body.position;
+      const vel = bird.body.velocity;
+
+      [-0.2, 0.2].forEach(angleOffset => {
+        const subBird = new BluesBird(pos.x, pos.y);
+        Matter.World.add(this.physics.world, subBird.body);
+
+        const speed = Math.hypot(vel.x, vel.y);
+        const currentAngle = Math.atan2(vel.y, vel.x) + angleOffset;
+        subBird.launch({
+          x: Math.cos(currentAngle) * speed,
+          y: Math.sin(currentAngle) * speed
+        });
+      });
+    }
+  }
+
+  createBirdInstance(type, x, y) {
+    switch (type) {
+      case 'yellow': return new ChuckBird(x, y);
+      case 'black': return new BombBird(x, y);
+      case 'blue': return new BluesBird(x, y);
+      case 'red':
+      default: return new RedBird(x, y);
+    }
+  }
+
+  loadLevel(index) {
+    if (!this.levelManager.setLevel(index)) return;
+    const levelData = this.levelManager.getCurrentLevel();
+    this.loadLevelData(levelData);
+  }
+
+  loadNextLevel() {
+    const nextLevelData = this.levelManager.nextLevel();
+    if (nextLevelData) {
+      this.loadLevelData(nextLevelData);
+    } else {
+      this.ui.showModal('level-select-modal');
+    }
+  }
+
+  restartCurrentLevel() {
+    const levelData = this.levelManager.getCurrentLevel();
+    this.loadLevelData(levelData);
+  }
+
+  loadLevelData(levelData) {
+    this.physics.clearWorld();
+    this.particles.clear();
+
+    this.score = 0;
+    this.pigScore = 0;
+    this.isEvaluating = false;
+    this.loadTime = Date.now();
+
+    this.blocks = [];
+    this.pigs = [];
+    this.birdsQueue = [];
+    this.activeBird = null;
+
+    const groundY = this.canvas.height - 90;
+    const offsetY = groundY - BASE_GROUND_Y;
+
+    // 创建小鸟队列
+    levelData.birds.forEach(birdType => {
+      this.birdsQueue.push(this.createBirdInstance(birdType, 0, 0));
+    });
+
+    // 创建结构方块 (偏移量精准对齐当前地面)
+    levelData.blocks.forEach(b => {
+      const block = new Block(b.x, b.y + offsetY, b.w, b.h, b.material);
+      Matter.World.add(this.physics.world, block.body);
+      this.blocks.push(block);
+    });
+
+    // 创建绿猪敌人
+    levelData.pigs.forEach(p => {
+      const pig = new Pig(p.x, p.y + offsetY, p.type);
+      Matter.World.add(this.physics.world, pig.body);
+      this.pigs.push(pig);
+    });
+
+    this.ui.updateHUD(levelData.name, this.score);
+    this.prepareNextBird();
+  }
+
+  prepareNextBird() {
+    const groundY = this.canvas.height - 90;
+    if (this.birdsQueue.length > 0) {
+      const nextBird = this.birdsQueue.shift();
+      Matter.World.add(this.physics.world, nextBird.body);
+      this.slingshot.attachBird(nextBird);
+
+      // 排队待命的小鸟贴在地面草坪上
+      this.birdsQueue.forEach((bird, i) => {
+        bird.setPos(this.slingshot.anchor.x - 60 - i * 35, groundY - 18);
+      });
+    }
+  }
+
+  evaluateState() {
+    if (!this.isEvaluating || !this.activeBird) return;
+
+    const speed = Math.hypot(this.activeBird.body.velocity.x, this.activeBird.body.velocity.y);
+    const timeElapsed = Date.now() - this.evalTimer;
+    const isOut = this.activeBird.body.position.x > this.canvas.width + 100 || this.activeBird.body.position.y > this.canvas.height + 100;
+
+    if (speed < 0.35 || isOut || timeElapsed > 7500) {
+      this.isEvaluating = false;
+
+      if (this.pigs.length === 0) {
+        const birdBonus = (this.birdsQueue.length + 1) * 10000;
+        const totalScore = this.score + birdBonus;
+
+        const levelData = this.levelManager.getCurrentLevel();
+        let stars = 1;
+        if (totalScore >= levelData.starScores[2]) stars = 3;
+        else if (totalScore >= levelData.starScores[1]) stars = 2;
+
+        this.levelManager.saveProgress(levelData.id, stars, totalScore);
+        this.ui.showGameOver(true, this.pigScore, birdBonus, totalScore, stars);
+      } else if (this.birdsQueue.length === 0) {
+        this.ui.showGameOver(false, this.pigScore, 0, this.score, 0);
+      } else {
+        this.prepareNextBird();
+      }
+    }
+  }
+
+  startEditorMode() {
+    this.editor.enable();
+  }
+
+  exitEditorMode() {
+    this.editor.disable();
+  }
+
+  start() {
+    this.ui.showModal('main-menu-modal');
+    this.loadLevel(0);
+
+    const loop = () => {
+      this.update();
+      this.render();
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+
+  update() {
+    if (!this.editor.active) {
+      this.physics.step();
+      this.evaluateState();
+
+      if (this.activeBird && this.activeBird.state === 'flying') {
+        const pos = this.activeBird.body.position;
+        if (Math.random() < 0.6) {
+          this.particles.addTrailParticle(pos.x, pos.y);
+        }
+      }
+    }
+  }
+
+  render() {
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+    this.renderEnvironment();
+
+    if (this.editor.active) {
+      this.editor.drawOverlay(this.ctx);
+      return;
+    }
+
+    this.slingshot.drawSlingshotStructure(this.ctx, 'back');
+
+    this.birdsQueue.forEach(bird => bird.draw(this.ctx));
+    this.blocks.forEach(block => block.draw(this.ctx));
+    this.pigs.forEach(pig => pig.draw(this.ctx));
+
+    if (this.slingshot.currentBird) {
+      this.slingshot.currentBird.draw(this.ctx);
+    }
+    if (this.activeBird && this.activeBird !== this.slingshot.currentBird) {
+      this.activeBird.draw(this.ctx);
+    }
+
+    this.slingshot.drawSlingshotStructure(this.ctx, 'front');
+    this.slingshot.drawTrajectory(this.ctx);
+
+    this.particles.updateAndRender();
+  }
+
+  renderEnvironment() {
+    const sky = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
+    sky.addColorStop(0, '#0f172a');
+    sky.addColorStop(0.6, '#1e1b4b');
+    sky.addColorStop(1, '#311042');
+    this.ctx.fillStyle = sky;
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+    this.ctx.fillStyle = 'rgba(30, 27, 75, 0.5)';
+    this.ctx.beginPath();
+    this.ctx.moveTo(0, this.canvas.height - 120);
+    this.ctx.quadraticCurveTo(this.canvas.width * 0.25, this.canvas.height - 240, this.canvas.width * 0.5, this.canvas.height - 140);
+    this.ctx.quadraticCurveTo(this.canvas.width * 0.75, this.canvas.height - 260, this.canvas.width, this.canvas.height - 120);
+    this.ctx.lineTo(this.canvas.width, this.canvas.height);
+    this.ctx.lineTo(0, this.canvas.height);
+    this.ctx.fill();
+
+    const groundY = this.canvas.height - 90;
+    this.ctx.fillStyle = '#065f46';
+    this.ctx.fillRect(0, groundY, this.canvas.width, 90);
+
+    this.ctx.fillStyle = '#10b981';
+    this.ctx.fillRect(0, groundY, this.canvas.width, 6);
+  }
+}
