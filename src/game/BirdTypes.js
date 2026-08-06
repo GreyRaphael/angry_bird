@@ -16,7 +16,7 @@ export class RedBird extends Bird {
 export class ChuckBird extends Bird {
   constructor(x, y) {
     super(x, y, 17, 'yellow');
-    this.body.density = 0.0028;
+    Matter.Body.setDensity(this.body, 0.0028);
   }
 
   triggerAbility() {
@@ -84,7 +84,7 @@ export class ChuckBird extends Bird {
 export class BombBird extends Bird {
   constructor(x, y) {
     super(x, y, 22, 'black');
-    this.body.density = 0.005; // 质量更高
+    Matter.Body.setDensity(this.body, 0.005); // 质量更高
   }
 
   renderBirdBody(ctx) {
@@ -130,7 +130,7 @@ export class BombBird extends Bird {
 export class BluesBird extends Bird {
   constructor(x, y) {
     super(x, y, 13, 'blue');
-    this.body.density = 0.0022;
+    Matter.Body.setDensity(this.body, 0.0022);
   }
 
   renderBirdBody(ctx) {

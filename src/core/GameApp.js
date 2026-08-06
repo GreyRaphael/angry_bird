@@ -12,6 +12,25 @@ import { RedBird, ChuckBird, BombBird, BluesBird } from '../game/BirdTypes.js';
 import { Block } from '../game/Block.js';
 import { Pig } from '../game/Pig.js';
 
+// ---- 游戏常量 ----
+const GROUND_HEIGHT = 90;              // 地面区域高度 (px)
+const SLINGSHOT_X = 220;               // 弹弓 X 坐标
+const SLINGSHOT_HEIGHT = 80;           // 弹弓木架高度 (地面到锚点)
+const LOAD_BUFFER_MS = 800;            // 关卡加载后忽略碰撞的缓冲时间 (ms)
+const MIN_COLLISION_IMPULSE = 2.0;     // 碰撞冲击力阈值 (忽略微小碰撞)
+const BLOCK_DESTROY_SCORE = 500;       // 方块被摧毁基础分值
+const BLOCK_DAMAGE_MULTIPLIER = 10;    // 碰撞冲击力 → 方块伤害倍率
+const PIG_DAMAGE_MULTIPLIER = 18;      // 碰撞冲击力 → 猪伤害倍率
+const BIRD_STOP_SPEED = 0.35;          // 判定小鸟停止的速度阈值
+const BIRD_EVAL_TIMEOUT = 7500;        // 评估超时时间 (ms)
+const BIRD_OUT_MARGIN = 100;           // 超出屏幕判定边距 (px)
+const REMAINING_BIRD_BONUS = 10000;    // 每只剩余鸟的奖励分值
+const RESIZE_DEBOUNCE_MS = 300;        // 窗口 resize 防抖延迟 (ms)
+const BIRD_QUEUE_SPACING = 35;         // 排队小鸟之间的间距 (px)
+const BIRD_QUEUE_OFFSET = 60;          // 排队小鸟距弹弓的起始偏移 (px)
+const EXPLOSION_RADIUS = 220;          // 黑鸟爆炸半径
+const EXPLOSION_FORCE = 0.35;          // 黑鸟爆炸力度
+
 export class GameApp {
   constructor() {
     this.canvas = document.getElementById('game-canvas');
@@ -23,12 +42,13 @@ export class GameApp {
     this.sound = new SoundSynthesizer();
     this.levelManager = new LevelManager();
 
-    this.slingshot = new Slingshot(220, 520);
+    this.slingshot = new Slingshot(SLINGSHOT_X, 520);
     this.ui = new UIManager(this);
     this.editor = new LevelEditor(this.canvas, this);
 
     this.birdsQueue = [];
     this.activeBird = null;
+    this.flyingBirds = []; // 追踪所有飞行中的鸟（含蓝鸟分裂子弹）
     this.blocks = [];
     this.pigs = [];
 
@@ -37,6 +57,7 @@ export class GameApp {
     this.isEvaluating = false;
     this.evalTimer = 0;
     this.loadTime = 0; // 静置缓冲时间防止开局破损
+    this._resizeTimer = null; // resize 防抖计时器
 
     this.initCanvasSize();
     this.setupEventListeners();
@@ -51,15 +72,19 @@ export class GameApp {
     this.canvas.height = height;
     this.particles.resize(width, height);
 
-    const groundY = height - 90;
+    const groundY = height - GROUND_HEIGHT;
     this.physics.initBounds(width, height);
-    this.slingshot.anchor = { x: 220, y: groundY - 80 };
+    this.slingshot.anchor = { x: SLINGSHOT_X, y: groundY - SLINGSHOT_HEIGHT };
   }
 
   setupEventListeners() {
+    // 窗口 resize 防抖：避免每次微小尺寸变化都重置关卡
     window.addEventListener('resize', () => {
-      this.initCanvasSize();
-      this.restartCurrentLevel();
+      clearTimeout(this._resizeTimer);
+      this._resizeTimer = setTimeout(() => {
+        this.initCanvasSize();
+        this.restartCurrentLevel();
+      }, RESIZE_DEBOUNCE_MS);
     });
 
     const onPointerDown = (e) => {
@@ -83,6 +108,10 @@ export class GameApp {
 
     const onPointerMove = (e) => {
       if (this.editor.active) return;
+      // 拖拽弹弓时阻止移动端页面滚动
+      if (this.slingshot.isDragging && e.cancelable) {
+        e.preventDefault();
+      }
       const x = e.clientX || (e.touches && e.touches[0].clientX);
       const y = e.clientY || (e.touches && e.touches[0].clientY);
       this.slingshot.handlePointerMove(x, y);
@@ -97,8 +126,9 @@ export class GameApp {
     window.addEventListener('mousemove', onPointerMove);
     window.addEventListener('mouseup', onPointerUp);
 
-    this.canvas.addEventListener('touchstart', onPointerDown, { passive: true });
-    window.addEventListener('touchmove', onPointerMove, { passive: true });
+    // 触摸事件使用 passive: false 以允许 preventDefault 阻止滚动
+    this.canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+    window.addEventListener('touchmove', onPointerMove, { passive: false });
     window.addEventListener('touchend', onPointerUp);
 
     window.addEventListener('keydown', (e) => {
@@ -116,6 +146,7 @@ export class GameApp {
     this.slingshot.onLaunchCallback = (bird) => {
       this.sound.playSwoosh();
       this.activeBird = bird;
+      this.flyingBirds.push(bird);
       this.isEvaluating = true;
       this.evalTimer = Date.now();
     };
@@ -123,9 +154,9 @@ export class GameApp {
 
   setupPhysicsCallbacks() {
     this.physics.onCollisionCallback = (bodyA, bodyB, impulse, speed) => {
-      // 刚加载前 800ms 属于静止微调状态，忽略开局破坏
-      if (Date.now() - this.loadTime < 800) return;
-      if (impulse < 2.0) return;
+      // 刚加载前缓冲期属于静止微调状态，忽略开局破坏
+      if (Date.now() - this.loadTime < LOAD_BUFFER_MS) return;
+      if (impulse < MIN_COLLISION_IMPULSE) return;
 
       // 静态地面碰撞不造成结构破坏 (防止建筑底座在地面被重力静压力震碎)
       if (bodyA.label === 'ground' || bodyB.label === 'ground') return;
@@ -136,17 +167,17 @@ export class GameApp {
         const pos = block.body.position;
         this.particles.addDebris(pos.x, pos.y, block.getMaterialConfig(block.material).color, Math.min(Math.round(impulse * 2), 10));
 
-        if (block.takeDamage(impulse * 10)) {
+        if (block.takeDamage(impulse * BLOCK_DAMAGE_MULTIPLIER)) {
           Matter.World.remove(this.physics.world, block.body);
           this.blocks = this.blocks.filter(b => b !== block);
-          this.score += 500;
+          this.score += BLOCK_DESTROY_SCORE;
           this.ui.updateHUD(this.levelManager.getCurrentLevel().name, this.score);
         }
       }
 
       const pig = this.pigs.find(p => p.body === bodyA || p.body === bodyB);
       if (pig) {
-        if (pig.takeDamage(impulse * 18)) {
+        if (pig.takeDamage(impulse * PIG_DAMAGE_MULTIPLIER)) {
           this.sound.playPigPop();
           const pos = pig.body.position;
           this.particles.addExplosion(pos.x, pos.y);
@@ -176,7 +207,7 @@ export class GameApp {
       this.sound.playExplosion();
       const pos = bird.body.position;
       this.particles.addExplosion(pos.x, pos.y);
-      this.physics.applyExplosionForce(pos, 220, 0.35);
+      this.physics.applyExplosionForce(pos, EXPLOSION_RADIUS, EXPLOSION_FORCE);
     } else if (bird.type === 'blue') {
       this.sound.playSplit();
       const pos = bird.body.position;
@@ -192,6 +223,9 @@ export class GameApp {
           x: Math.cos(currentAngle) * speed,
           y: Math.sin(currentAngle) * speed
         });
+
+        // 追踪分裂子弹用于渲染和清理
+        this.flyingBirds.push(subBird);
       });
     }
   }
@@ -239,8 +273,9 @@ export class GameApp {
     this.pigs = [];
     this.birdsQueue = [];
     this.activeBird = null;
+    this.flyingBirds = [];
 
-    const groundY = this.canvas.height - 90;
+    const groundY = this.canvas.height - GROUND_HEIGHT;
     const offsetY = groundY - BASE_GROUND_Y;
 
     // 创建小鸟队列
@@ -267,7 +302,7 @@ export class GameApp {
   }
 
   prepareNextBird() {
-    const groundY = this.canvas.height - 90;
+    const groundY = this.canvas.height - GROUND_HEIGHT;
     if (this.birdsQueue.length > 0) {
       const nextBird = this.birdsQueue.shift();
       Matter.World.add(this.physics.world, nextBird.body);
@@ -275,9 +310,24 @@ export class GameApp {
 
       // 排队待命的小鸟按各自半径精准贴合在地面草坪上
       this.birdsQueue.forEach((bird, i) => {
-        bird.setPos(this.slingshot.anchor.x - 60 - i * 35, groundY - bird.radius);
+        bird.setPos(this.slingshot.anchor.x - BIRD_QUEUE_OFFSET - i * BIRD_QUEUE_SPACING, groundY - bird.radius);
       });
     }
+  }
+
+  /**
+   * 清理所有已发射/飞行中的小鸟物理 body，防止累积
+   */
+  cleanupFlyingBirds() {
+    this.flyingBirds.forEach(bird => {
+      try {
+        Matter.World.remove(this.physics.world, bird.body);
+      } catch (e) {
+        // body 可能已在 clearWorld 中被移除，忽略
+      }
+    });
+    this.flyingBirds = [];
+    this.activeBird = null;
   }
 
   evaluateState() {
@@ -285,13 +335,16 @@ export class GameApp {
 
     const speed = Math.hypot(this.activeBird.body.velocity.x, this.activeBird.body.velocity.y);
     const timeElapsed = Date.now() - this.evalTimer;
-    const isOut = this.activeBird.body.position.x > this.canvas.width + 100 || this.activeBird.body.position.y > this.canvas.height + 100;
+    const isOut = this.activeBird.body.position.x > this.canvas.width + BIRD_OUT_MARGIN || this.activeBird.body.position.y > this.canvas.height + BIRD_OUT_MARGIN;
 
-    if (speed < 0.35 || isOut || timeElapsed > 7500) {
+    if (speed < BIRD_STOP_SPEED || isOut || timeElapsed > BIRD_EVAL_TIMEOUT) {
       this.isEvaluating = false;
 
+      // 清理当前飞行中的所有小鸟（含分裂子弹）
+      this.cleanupFlyingBirds();
+
       if (this.pigs.length === 0) {
-        const birdBonus = (this.birdsQueue.length + 1) * 10000;
+        const birdBonus = (this.birdsQueue.length + 1) * REMAINING_BIRD_BONUS;
         const totalScore = this.score + birdBonus;
 
         const levelData = this.levelManager.getCurrentLevel();
@@ -334,12 +387,15 @@ export class GameApp {
       this.physics.step();
       this.evaluateState();
 
-      if (this.activeBird && this.activeBird.state === 'flying') {
-        const pos = this.activeBird.body.position;
-        if (Math.random() < 0.6) {
-          this.particles.addTrailParticle(pos.x, pos.y);
+      // 为所有飞行中的鸟添加尾迹粒子
+      this.flyingBirds.forEach(bird => {
+        if (bird.state === 'flying' || bird.state === 'ability_used') {
+          const pos = bird.body.position;
+          if (Math.random() < 0.6) {
+            this.particles.addTrailParticle(pos.x, pos.y);
+          }
         }
-      }
+      });
     }
   }
 
@@ -362,11 +418,15 @@ export class GameApp {
     if (this.slingshot.currentBird) {
       this.slingshot.currentBird.draw(this.ctx);
     }
-    if (this.activeBird && this.activeBird !== this.slingshot.currentBird) {
-      this.activeBird.draw(this.ctx);
-    }
 
-    const groundY = this.canvas.height - 90;
+    // 渲染所有飞行中的鸟（含蓝鸟分裂子弹）
+    this.flyingBirds.forEach(bird => {
+      if (bird !== this.slingshot.currentBird) {
+        bird.draw(this.ctx);
+      }
+    });
+
+    const groundY = this.canvas.height - GROUND_HEIGHT;
     this.slingshot.drawSlingshotStructure(this.ctx, 'front');
     this.slingshot.drawTrajectory(this.ctx, groundY);
 
@@ -390,9 +450,9 @@ export class GameApp {
     this.ctx.lineTo(0, this.canvas.height);
     this.ctx.fill();
 
-    const groundY = this.canvas.height - 90;
+    const groundY = this.canvas.height - GROUND_HEIGHT;
     this.ctx.fillStyle = '#065f46';
-    this.ctx.fillRect(0, groundY, this.canvas.width, 90);
+    this.ctx.fillRect(0, groundY, this.canvas.width, GROUND_HEIGHT);
 
     this.ctx.fillStyle = '#10b981';
     this.ctx.fillRect(0, groundY, this.canvas.width, 6);

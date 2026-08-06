@@ -270,11 +270,13 @@ canvas {
   align-items: center;
   justify-content: center;
   opacity: 1;
-  transition: opacity 0.3s ease;
+  visibility: visible;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
 }
 
 .modal-overlay.hidden {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -583,6 +585,7 @@ canvas {
   border-radius: 6px;
 }
 
-.hidden {
-  display: none !important;
+/* 通用隐藏类 - 非 modal 元素使用 (如 sound icons) */
+.hidden:not(.modal-overlay):not(.editor-overlay) {
+  display: none;
 }
