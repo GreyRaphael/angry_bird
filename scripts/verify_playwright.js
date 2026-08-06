@@ -1,7 +1,36 @@
 import { chromium } from 'playwright';
+import { spawn } from 'child_process';
+
+// 启动并管理本脚本专属的 dev server，使 `pnpm run verify` 可独立运行
+// (此前脚本直接访问 localhost:3000 却不启动服务，导致 ERR_CONNECTION_REFUSED)
+const BASE_URL = 'http://localhost:3000';
+let devServer;
+
+async function waitForServer(url, timeout = 15000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    try {
+      const res = await fetch(url);
+      if (res.ok || res.status === 200 || res.status === 304) return true;
+    } catch (e) {
+      // 服务尚未就绪，重试...
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error(`dev server 启动超时: ${url}`);
+}
 
 (async () => {
   console.log('🚀 启动 Playwright 自动化验证脚本...');
+  console.log('0️⃣ 启动 Vite dev server (localhost:3000)...');
+  devServer = spawn('pnpm', ['run', 'dev'], { stdio: 'ignore' });
+  try {
+    await waitForServer(BASE_URL);
+  } catch (e) {
+    console.error('❌', e.message);
+    process.exit(1);
+  }
+  console.log('⚡ dev server 就绪');
   const browser = await chromium.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox']
@@ -29,8 +58,8 @@ import { chromium } from 'playwright';
     console.error('❌ Page Uncaught Exception:', err.message);
   });
 
-  console.log('1️⃣ 访问游戏页面 http://localhost:3000 ...');
-  await page.goto('http://localhost:3000', { waitUntil: 'domcontentloaded' });
+  console.log(`1️⃣ 访问游戏页面 ${BASE_URL} ...`);
+  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1000);
 
   // 1. 验证 Canvas 和 UI 结构
@@ -125,3 +154,9 @@ import { chromium } from 'playwright';
     process.exit(1);
   }
 })();
+// 兜底清理：脚本退出时确保杀掉 dev server 进程
+process.on('exit', () => {
+  if (devServer) {
+    try { devServer.kill('SIGTERM'); } catch (e) {}
+  }
+});
