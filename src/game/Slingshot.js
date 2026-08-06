@@ -57,7 +57,7 @@ export class Slingshot {
 
     if (stretchDist > 15) {
       // 计算发射速度向量：拉伸量越大初速度越大 (0.42 与轨迹线 100% 对齐)
-      const launchSpeedFactor = 0.42;
+      const launchSpeedFactor = 0.33;
       const vx = dx * launchSpeedFactor;
       const vy = dy * launchSpeedFactor;
 
@@ -76,6 +76,8 @@ export class Slingshot {
   }
 
   updateDragPos(x, y) {
+    if (typeof x !== 'number' || Number.isNaN(x) || typeof y !== 'number' || Number.isNaN(y)) return;
+
     const dx = x - this.anchor.x;
     const dy = y - this.anchor.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
@@ -110,7 +112,7 @@ export class Slingshot {
 
     if (stretchDist < 15) return;
 
-    const launchSpeedFactor = 0.42;
+    const launchSpeedFactor = 0.33;
     let posX = this.dragPos.x;
     let posY = this.dragPos.y;
     let vx = dx * launchSpeedFactor;

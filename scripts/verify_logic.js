@@ -111,7 +111,7 @@ async function main() {
     const ss = window.gameApp.slingshot;
     const dx = ss.anchor.x - ss.dragPos.x;
     const dy = ss.anchor.y - ss.dragPos.y;
-    const f = 0.42;
+    const f = 0.33;
     return { vx: dx * f, vy: dy * f };
   });
 

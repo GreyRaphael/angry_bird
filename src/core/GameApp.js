@@ -55,6 +55,7 @@ export class GameApp {
     this.score = 0;
     this.pigScore = 0;
     this.isEvaluating = false;
+    this.levelCompleted = false;
     this.evalTimer = 0;
     this.loadTime = 0; // 静置缓冲时间防止开局破损
     this._resizeTimer = null; // resize 防抖计时器
@@ -87,10 +88,19 @@ export class GameApp {
       }, RESIZE_DEBOUNCE_MS);
     });
 
+    const getEventPos = (e) => {
+      if (e.touches && e.touches.length > 0) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+      if (e.changedTouches && e.changedTouches.length > 0) {
+        return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+      }
+      return { x: e.clientX ?? 0, y: e.clientY ?? 0 };
+    };
+
     const onPointerDown = (e) => {
       this.sound.ensureContext();
-      const x = e.clientX || (e.touches && e.touches[0].clientX);
-      const y = e.clientY || (e.touches && e.touches[0].clientY);
+      const { x, y } = getEventPos(e);
 
       if (this.editor.active) {
         this.editor.handleCanvasClick(x, y);
@@ -112,8 +122,7 @@ export class GameApp {
       if (this.slingshot.isDragging && e.cancelable) {
         e.preventDefault();
       }
-      const x = e.clientX || (e.touches && e.touches[0].clientX);
-      const y = e.clientY || (e.touches && e.touches[0].clientY);
+      const { x, y } = getEventPos(e);
       this.slingshot.handlePointerMove(x, y);
     };
 
@@ -125,11 +134,14 @@ export class GameApp {
     this.canvas.addEventListener('mousedown', onPointerDown);
     window.addEventListener('mousemove', onPointerMove);
     window.addEventListener('mouseup', onPointerUp);
+    window.addEventListener('mouseleave', onPointerUp);
+    window.addEventListener('blur', onPointerUp);
 
     // 触摸事件使用 passive: false 以允许 preventDefault 阻止滚动
     this.canvas.addEventListener('touchstart', onPointerDown, { passive: false });
     window.addEventListener('touchmove', onPointerMove, { passive: false });
     window.addEventListener('touchend', onPointerUp);
+    window.addEventListener('touchcancel', onPointerUp);
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'Space') {
@@ -189,6 +201,11 @@ export class GameApp {
           this.score += pig.scoreValue;
           this.pigScore += pig.scoreValue;
           this.ui.updateHUD(this.levelManager.getCurrentLevel().name, this.score);
+
+          // 猪全灭即刻触发胜利逻辑
+          if (this.pigs.length === 0) {
+            this.triggerLevelVictory();
+          }
         }
       }
     };
@@ -267,6 +284,7 @@ export class GameApp {
     this.score = 0;
     this.pigScore = 0;
     this.isEvaluating = false;
+    this.levelCompleted = false;
     this.loadTime = Date.now();
 
     this.blocks = [];
@@ -330,12 +348,41 @@ export class GameApp {
     this.activeBird = null;
   }
 
+  triggerLevelVictory() {
+    if (this.levelCompleted) return;
+    this.levelCompleted = true;
+    this.isEvaluating = false;
+
+    // 延迟 600ms 以展现消灭绿猪的特效与得分浮动文字
+    setTimeout(() => {
+      if (!this.levelCompleted) return;
+
+      this.cleanupFlyingBirds();
+
+      const remainingBirdsCount = this.birdsQueue.length + (this.slingshot.currentBird ? 1 : 0);
+      const birdBonus = remainingBirdsCount * REMAINING_BIRD_BONUS;
+      const totalScore = this.score + birdBonus;
+
+      const levelData = this.levelManager.getCurrentLevel();
+      let stars = 1;
+      if (totalScore >= levelData.starScores[2]) stars = 3;
+      else if (totalScore >= levelData.starScores[1]) stars = 2;
+
+      this.levelManager.saveProgress(levelData.id, stars, totalScore);
+      this.ui.showGameOver(true, this.pigScore, birdBonus, totalScore, stars);
+    }, 600);
+  }
+
   evaluateState() {
     if (!this.isEvaluating || !this.activeBird) return;
 
     const speed = Math.hypot(this.activeBird.body.velocity.x, this.activeBird.body.velocity.y);
     const timeElapsed = Date.now() - this.evalTimer;
-    const isOut = this.activeBird.body.position.x > this.canvas.width + BIRD_OUT_MARGIN || this.activeBird.body.position.y > this.canvas.height + BIRD_OUT_MARGIN;
+    const pos = this.activeBird.body.position;
+    const isOut = pos.x > this.canvas.width + BIRD_OUT_MARGIN ||
+                  pos.x < -BIRD_OUT_MARGIN ||
+                  pos.y > this.canvas.height + BIRD_OUT_MARGIN ||
+                  pos.y < -BIRD_OUT_MARGIN;
 
     if (speed < BIRD_STOP_SPEED || isOut || timeElapsed > BIRD_EVAL_TIMEOUT) {
       this.isEvaluating = false;
@@ -344,16 +391,7 @@ export class GameApp {
       this.cleanupFlyingBirds();
 
       if (this.pigs.length === 0) {
-        const birdBonus = (this.birdsQueue.length + 1) * REMAINING_BIRD_BONUS;
-        const totalScore = this.score + birdBonus;
-
-        const levelData = this.levelManager.getCurrentLevel();
-        let stars = 1;
-        if (totalScore >= levelData.starScores[2]) stars = 3;
-        else if (totalScore >= levelData.starScores[1]) stars = 2;
-
-        this.levelManager.saveProgress(levelData.id, stars, totalScore);
-        this.ui.showGameOver(true, this.pigScore, birdBonus, totalScore, stars);
+        this.triggerLevelVictory();
       } else if (this.birdsQueue.length === 0) {
         this.ui.showGameOver(false, this.pigScore, 0, this.score, 0);
       } else {
@@ -385,6 +423,12 @@ export class GameApp {
   update() {
     if (!this.editor.active) {
       this.physics.step();
+
+      // 实时检测：如果所有绿猪已被清除，自动触发通关弹出框，无需再次拉动弹弓
+      if (!this.levelCompleted && this.pigs.length === 0 && Date.now() - this.loadTime > LOAD_BUFFER_MS) {
+        this.triggerLevelVictory();
+      }
+
       this.evaluateState();
 
       // 为所有飞行中的鸟添加尾迹粒子

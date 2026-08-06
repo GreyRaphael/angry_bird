@@ -127,19 +127,21 @@ export const PRESET_LEVELS = [
       { x: 800, y: 570, w: 40, h: 120, material: 'stone' },
       { x: 880, y: 570, w: 40, h: 120, material: 'stone' },
       { x: 840, y: 498, w: 120, h: 24, material: 'stone' },
-      { x: 840, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 790, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 890, y: 436, w: 24, h: 100, material: 'wood' },
       { x: 840, y: 374, w: 120, h: 24, material: 'stone' },
       // 右石塔
       { x: 960, y: 570, w: 40, h: 120, material: 'stone' },
       { x: 1040, y: 570, w: 40, h: 120, material: 'stone' },
       { x: 1000, y: 498, w: 120, h: 24, material: 'stone' },
-      { x: 1000, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 950, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 1050, y: 436, w: 24, h: 100, material: 'wood' },
       { x: 1000, y: 374, w: 120, h: 24, material: 'stone' }
     ],
     pigs: [
       { x: 920, y: 610, type: 'helmet' },
-      { x: 840, y: 460, type: 'normal' },
-      { x: 1000, y: 460, type: 'normal' }
+      { x: 840, y: 469, type: 'normal' },
+      { x: 1000, y: 469, type: 'normal' }
     ]
   },
 
