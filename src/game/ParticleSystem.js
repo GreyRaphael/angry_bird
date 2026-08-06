@@ -1,5 +1,6 @@
 /**
  * ParticleSystem - 处理烟雾、羽毛、碎片粒子与动态浮动得分文字
+ * 性能优化：使用 swap-to-back + pop 替代 splice 避免 O(n²) 数组重排
  */
 export class ParticleSystem {
   constructor(canvas) {
@@ -15,8 +16,8 @@ export class ParticleSystem {
   }
 
   clear() {
-    this.particles = [];
-    this.floatingTexts = [];
+    this.particles.length = 0;
+    this.floatingTexts.length = 0;
   }
 
   // 1. 创建小鸟尾迹粒子 (Smoke/Trail)
@@ -67,10 +68,10 @@ export class ParticleSystem {
     });
 
     // 爆炸烟火
+    const colors = ['#ef4444', '#f59e0b', '#fbbf24', '#3b82f6', '#1e293b'];
     for (let i = 0; i < 35; i++) {
       const angle = Math.random() * Math.PI * 2;
       const speed = Math.random() * 12 + 3;
-      const colors = ['#ef4444', '#f59e0b', '#fbbf24', '#3b82f6', '#1e293b'];
       this.particles.push({
         x, y,
         vx: Math.cos(angle) * speed,
@@ -99,13 +100,16 @@ export class ParticleSystem {
   updateAndRender() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
-    // 渲染普通粒子
-    for (let i = this.particles.length - 1; i >= 0; i--) {
+    // 渲染普通粒子 (swap-to-back + pop 移除已消亡粒子，避免 splice 的 O(n) 重排)
+    let len = this.particles.length;
+    for (let i = len - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.alpha -= p.decay;
 
       if (p.alpha <= 0) {
-        this.particles.splice(i, 1);
+        // swap-to-back + pop: O(1) 移除
+        this.particles[i] = this.particles[len - 1];
+        len--;
         continue;
       }
 
@@ -139,15 +143,18 @@ export class ParticleSystem {
 
       this.ctx.restore();
     }
+    this.particles.length = len; // 截断数组移除尾部已交换的死粒子
 
-    // 渲染得分浮动文字
-    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+    // 渲染得分浮动文字 (同样使用 swap-pop 策略)
+    let ftLen = this.floatingTexts.length;
+    for (let i = ftLen - 1; i >= 0; i--) {
       const ft = this.floatingTexts[i];
       ft.y += ft.vy;
       ft.alpha -= 0.02;
 
       if (ft.alpha <= 0) {
-        this.floatingTexts.splice(i, 1);
+        this.floatingTexts[i] = this.floatingTexts[ftLen - 1];
+        ftLen--;
         continue;
       }
 
@@ -161,5 +168,6 @@ export class ParticleSystem {
       this.ctx.fillText(ft.text, ft.x, ft.y);
       this.ctx.restore();
     }
+    this.floatingTexts.length = ftLen;
   }
 }

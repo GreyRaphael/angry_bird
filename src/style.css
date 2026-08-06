@@ -307,6 +307,7 @@ canvas {
   font-weight: 900;
   background: linear-gradient(135deg, #f87171, #fbbf24, #ef4444);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   letter-spacing: 1px;
   margin-bottom: 8px;

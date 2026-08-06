@@ -81,6 +81,11 @@ export class LevelEditor {
   handleCanvasClick(x, y) {
     if (!this.active) return;
 
+    // 吸附到 40px 网格 (与编辑器网格线对齐)
+    const GRID_SIZE = 40;
+    const snapX = Math.round(x / GRID_SIZE) * GRID_SIZE;
+    const snapY = Math.round(y / GRID_SIZE) * GRID_SIZE;
+
     if (this.selectedTool === 'eraser') {
       // 抹除近距离元素
       this.editorBlocks = this.editorBlocks.filter(b => Math.hypot(b.x - x, b.y - y) > 30);
@@ -90,15 +95,15 @@ export class LevelEditor {
 
     if (this.selectedTool.startsWith('pig-')) {
       const pigType = this.selectedTool.replace('pig-', '');
-      this.editorPigs.push({ x: Math.round(x), y: Math.round(y), type: pigType });
+      this.editorPigs.push({ x: snapX, y: snapY, type: pigType });
     } else {
       let w = 40, h = 40;
       if (this.selectedShape === 'plank-h') { w = 120; h = 24; }
       else if (this.selectedShape === 'plank-v') { w = 24; h = 120; }
 
       this.editorBlocks.push({
-        x: Math.round(x),
-        y: Math.round(y),
+        x: snapX,
+        y: snapY,
         w, h,
         material: this.selectedTool
       });

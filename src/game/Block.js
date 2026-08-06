@@ -10,6 +10,7 @@ export class Block {
     this.material = material;
 
     const config = this.getMaterialConfig(material);
+    this._cachedConfig = config; // 缓存材质配置，避免每帧重新创建
     this.maxHp = config.hp;
     this.hp = config.hp;
 
@@ -41,7 +42,7 @@ export class Block {
   draw(ctx) {
     const pos = this.body.position;
     const angle = this.body.angle;
-    const config = this.getMaterialConfig(this.material);
+    const config = this._cachedConfig;
 
     ctx.save();
     ctx.translate(pos.x, pos.y);

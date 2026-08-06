@@ -15,13 +15,16 @@ export class LevelManager {
       const saved = localStorage.getItem('angry_birds_progress');
       if (saved) return JSON.parse(saved);
     } catch (e) {
-      console.warn("Could not read progress from localStorage", e);
+      // 数据损坏时主动清除，防止下次加载仍失败
+      try { localStorage.removeItem('angry_birds_progress'); } catch (_) {}
+      console.warn("Could not read progress from localStorage, reset.", e);
     }
-    return {
-      1: { stars: 0, highScore: 0 },
-      2: { stars: 0, highScore: 0 },
-      3: { stars: 0, highScore: 0 }
-    };
+    // 从关卡数据动态生成默认进度（新增关卡时无需手动更新此处）
+    const defaultProgress = {};
+    this.levels.forEach(lvl => {
+      defaultProgress[lvl.id] = { stars: 0, highScore: 0 };
+    });
+    return defaultProgress;
   }
 
   saveProgress(levelId, stars, score) {

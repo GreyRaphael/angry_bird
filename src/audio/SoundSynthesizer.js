@@ -7,6 +7,32 @@ export class SoundSynthesizer {
     this.ctx = null;
     this.muted = false;
     this.initialized = false;
+
+    // 音效限流：记录每种音效的上次播放时间，防止密集碰撞时创建过多音频节点
+    this._lastPlayTime = {};
+    this._throttleMs = {
+      impact: 50,       // 材质碰撞：至少间隔 50ms
+      stretch: 30,      // 弹弓拉伸：至少间隔 30ms
+      pigPop: 80,       // 猪消除：至少间隔 80ms
+      default: 60       // 其他音效默认间隔
+    };
+  }
+
+  /**
+   * 检查音效是否被限流（在最小间隔内不重复播放）
+   * @param {string} soundKey - 音效标识符
+   * @returns {boolean} true 表示应该跳过播放
+   */
+  _isThrottled(soundKey) {
+    const now = performance.now();
+    const minInterval = this._throttleMs[soundKey] || this._throttleMs.default;
+    const lastTime = this._lastPlayTime[soundKey] || 0;
+
+    if (now - lastTime < minInterval) {
+      return true;
+    }
+    this._lastPlayTime[soundKey] = now;
+    return false;
   }
 
   init() {
@@ -36,7 +62,7 @@ export class SoundSynthesizer {
 
   // 1. 弹弓皮筋拉伸音效
   playSlingshotStretch(tension = 0.5) {
-    if (this.muted) return;
+    if (this.muted || this._isThrottled('stretch')) return;
     this.ensureContext();
     if (!this.ctx) return;
 
@@ -190,7 +216,7 @@ export class SoundSynthesizer {
 
   // 6. 材质撞击音效 (Glass / Wood / Stone)
   playImpact(material = 'wood', force = 1) {
-    if (this.muted) return;
+    if (this.muted || this._isThrottled('impact')) return;
     this.ensureContext();
     if (!this.ctx) return;
 
@@ -234,7 +260,7 @@ export class SoundSynthesizer {
 
   // 7. 猪消除啵啵音效 (Pig Pop)
   playPigPop() {
-    if (this.muted) return;
+    if (this.muted || this._isThrottled('pigPop')) return;
     this.ensureContext();
     if (!this.ctx) return;
 
