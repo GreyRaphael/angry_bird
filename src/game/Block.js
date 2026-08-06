@@ -24,12 +24,12 @@ export class Block {
   getMaterialConfig(material) {
     switch (material) {
       case 'glass':
-        return { hp: 35, density: 0.001, friction: 0.2, restitution: 0.1, color: '#a5f3fc', stroke: '#38bdf8' };
+        return { hp: 35, density: 0.001, friction: 0.8, restitution: 0.02, color: '#a5f3fc', stroke: '#38bdf8' };
       case 'stone':
-        return { hp: 220, density: 0.006, friction: 0.8, restitution: 0.05, color: '#64748b', stroke: '#334155' };
+        return { hp: 220, density: 0.006, friction: 0.95, restitution: 0.01, color: '#64748b', stroke: '#334155' };
       case 'wood':
       default:
-        return { hp: 90, density: 0.0025, friction: 0.4, restitution: 0.2, color: '#b45309', stroke: '#78350f' };
+        return { hp: 90, density: 0.0025, friction: 0.85, restitution: 0.02, color: '#b45309', stroke: '#78350f' };
     }
   }
 

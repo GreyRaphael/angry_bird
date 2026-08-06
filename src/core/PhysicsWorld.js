@@ -14,7 +14,7 @@ export class PhysicsWorld {
     this.Events = Matter.Events;
 
     this.engine = this.Engine.create({
-      gravity: { x: 0, y: 1.2, scale: 0.001 }
+      gravity: { x: 0, y: 1.0, scale: 0.0008 }
     });
     this.world = this.engine.world;
 
@@ -28,6 +28,9 @@ export class PhysicsWorld {
   }
 
   initBounds(width = 1280, height = 720) {
+    this.lastWidth = width;
+    this.lastHeight = height;
+
     if (this.ground) this.World.remove(this.world, [this.ground, this.leftWall, this.rightWall]);
 
     const wallThickness = 200;
@@ -110,8 +113,10 @@ export class PhysicsWorld {
     this.Engine.update(this.engine, dt);
   }
 
-  clearWorld() {
+  clearWorld(width, height) {
+    const w = width || this.lastWidth || 1280;
+    const h = height || this.lastHeight || 720;
     this.World.clear(this.world, false);
-    this.initBounds();
+    this.initBounds(w, h);
   }
 }

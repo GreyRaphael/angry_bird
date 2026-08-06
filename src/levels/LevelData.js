@@ -11,16 +11,16 @@ export const PRESET_LEVELS = [
     starScores: [10000, 20000, 28000],
     birds: ['red', 'yellow', 'red'],
     blocks: [
-      // 1层 立柱
-      { x: 860, y: 570, w: 24, h: 120, material: 'wood' },
-      { x: 980, y: 570, w: 24, h: 120, material: 'wood' },
+      // 1层 木立柱 (加宽为 32px 基础，物理支撑极度稳固)
+      { x: 850, y: 570, w: 32, h: 120, material: 'wood' },
+      { x: 990, y: 570, w: 32, h: 120, material: 'wood' },
       // 1层 横梁
-      { x: 920, y: 498, w: 160, h: 24, material: 'wood' },
+      { x: 920, y: 498, w: 180, h: 24, material: 'wood' },
       // 2层 冰柱
-      { x: 880, y: 446, w: 24, h: 80, material: 'glass' },
-      { x: 960, y: 446, w: 24, h: 80, material: 'glass' },
+      { x: 870, y: 446, w: 24, h: 80, material: 'glass' },
+      { x: 970, y: 446, w: 24, h: 80, material: 'glass' },
       // 2层 顶层横梁
-      { x: 920, y: 394, w: 120, h: 24, material: 'wood' }
+      { x: 920, y: 394, w: 140, h: 24, material: 'wood' }
     ],
     pigs: [
       { x: 920, y: 613, type: 'normal' },
@@ -39,17 +39,19 @@ export const PRESET_LEVELS = [
       { x: 780, y: 570, w: 24, h: 120, material: 'wood' },
       { x: 860, y: 570, w: 24, h: 120, material: 'glass' },
       { x: 820, y: 498, w: 120, h: 24, material: 'wood' },
-      // 左塔二层
-      { x: 820, y: 436, w: 24, h: 100, material: 'glass' },
-      { x: 820, y: 374, w: 80, h: 24, material: 'glass' },
+      // 左塔二层 (双立柱支撑保证抗震稳固)
+      { x: 790, y: 436, w: 24, h: 100, material: 'glass' },
+      { x: 850, y: 436, w: 24, h: 100, material: 'glass' },
+      { x: 820, y: 374, w: 100, h: 24, material: 'glass' },
 
       // 右塔底层
       { x: 980, y: 570, w: 24, h: 120, material: 'glass' },
       { x: 1060, y: 570, w: 24, h: 120, material: 'wood' },
       { x: 1020, y: 498, w: 120, h: 24, material: 'wood' },
-      // 右塔二层
-      { x: 1020, y: 436, w: 24, h: 100, material: 'wood' },
-      { x: 1020, y: 374, w: 80, h: 24, material: 'wood' }
+      // 右塔二层 (双立柱支撑保证抗震稳固)
+      { x: 990, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 1050, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 1020, y: 374, w: 100, h: 24, material: 'wood' }
     ],
     pigs: [
       { x: 820, y: 613, type: 'normal' },

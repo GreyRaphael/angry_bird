@@ -53,7 +53,7 @@ export class GameApp {
 
     const groundY = height - 90;
     this.physics.initBounds(width, height);
-    this.slingshot.anchor = { x: 220, y: groundY - 100 };
+    this.slingshot.anchor = { x: 220, y: groundY - 80 };
   }
 
   setupEventListeners() {
@@ -94,11 +94,11 @@ export class GameApp {
     };
 
     this.canvas.addEventListener('mousedown', onPointerDown);
-    this.canvas.addEventListener('mousemove', onPointerMove);
+    window.addEventListener('mousemove', onPointerMove);
     window.addEventListener('mouseup', onPointerUp);
 
     this.canvas.addEventListener('touchstart', onPointerDown, { passive: true });
-    this.canvas.addEventListener('touchmove', onPointerMove, { passive: true });
+    window.addEventListener('touchmove', onPointerMove, { passive: true });
     window.addEventListener('touchend', onPointerUp);
 
     window.addEventListener('keydown', (e) => {
@@ -123,9 +123,12 @@ export class GameApp {
 
   setupPhysicsCallbacks() {
     this.physics.onCollisionCallback = (bodyA, bodyB, impulse, speed) => {
-      // 刚加载前 600ms 属于静止微调状态，忽略开局破坏
-      if (Date.now() - this.loadTime < 600) return;
-      if (impulse < 1.5) return;
+      // 刚加载前 800ms 属于静止微调状态，忽略开局破坏
+      if (Date.now() - this.loadTime < 800) return;
+      if (impulse < 2.0) return;
+
+      // 静态地面碰撞不造成结构破坏 (防止建筑底座在地面被重力静压力震碎)
+      if (bodyA.label === 'ground' || bodyB.label === 'ground') return;
 
       const block = this.blocks.find(b => b.body === bodyA || b.body === bodyB);
       if (block) {
@@ -133,7 +136,7 @@ export class GameApp {
         const pos = block.body.position;
         this.particles.addDebris(pos.x, pos.y, block.getMaterialConfig(block.material).color, Math.min(Math.round(impulse * 2), 10));
 
-        if (block.takeDamage(impulse * 12)) {
+        if (block.takeDamage(impulse * 10)) {
           Matter.World.remove(this.physics.world, block.body);
           this.blocks = this.blocks.filter(b => b !== block);
           this.score += 500;
@@ -224,7 +227,7 @@ export class GameApp {
   }
 
   loadLevelData(levelData) {
-    this.physics.clearWorld();
+    this.physics.clearWorld(this.canvas.width, this.canvas.height);
     this.particles.clear();
 
     this.score = 0;
@@ -270,9 +273,9 @@ export class GameApp {
       Matter.World.add(this.physics.world, nextBird.body);
       this.slingshot.attachBird(nextBird);
 
-      // 排队待命的小鸟贴在地面草坪上
+      // 排队待命的小鸟按各自半径精准贴合在地面草坪上
       this.birdsQueue.forEach((bird, i) => {
-        bird.setPos(this.slingshot.anchor.x - 60 - i * 35, groundY - 18);
+        bird.setPos(this.slingshot.anchor.x - 60 - i * 35, groundY - bird.radius);
       });
     }
   }
@@ -363,8 +366,9 @@ export class GameApp {
       this.activeBird.draw(this.ctx);
     }
 
+    const groundY = this.canvas.height - 90;
     this.slingshot.drawSlingshotStructure(this.ctx, 'front');
-    this.slingshot.drawTrajectory(this.ctx);
+    this.slingshot.drawTrajectory(this.ctx, groundY);
 
     this.particles.updateAndRender();
   }
