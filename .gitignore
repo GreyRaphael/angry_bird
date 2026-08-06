@@ -1,3 +1,14 @@
+# Dependencies
 node_modules
+
+# Build outputs
 dist
+
+# Testing & Artifacts
+test-results
+playwright-report
+*.png
+
+# System & IDE
 .DS_Store
+*.log
