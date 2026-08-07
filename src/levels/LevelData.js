@@ -352,5 +352,200 @@ export const PRESET_LEVELS = [
       { x: 920, y: 345, type: 'normal' },
       { x: 920, y: 153, type: 'king' }
     ]
+  },
+
+  {
+    id: 14,
+    name: '关卡 14: 钢铁交叉阵',
+    description: '重型石立柱与木横梁构成交叉阵地，黑鸟爆破是破局关键。',
+    starScores: [42000, 62000, 80000],
+    birds: ['bomb', 'yellow', 'blue', 'bomb'],
+    blocks: [
+      { x: 780, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 920, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 1060, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 920, y: 498, w: 340, h: 24, material: 'wood' },
+      { x: 850, y: 436, w: 24, h: 100, material: 'stone' },
+      { x: 990, y: 436, w: 24, h: 100, material: 'stone' },
+      { x: 920, y: 374, w: 200, h: 24, material: 'stone' },
+      { x: 920, y: 322, w: 24, h: 80, material: 'glass' }
+    ],
+    pigs: [
+      { x: 850, y: 610, type: 'helmet' },
+      { x: 990, y: 610, type: 'helmet' },
+      { x: 920, y: 461, type: 'king' },
+      { x: 920, y: 345, type: 'normal' }
+    ]
+  },
+
+  {
+    id: 15,
+    name: '关卡 15: 冰风金字塔',
+    description: '全冰阶梯金字塔，蓝鸟三分弹效果极佳，可一举全歼外围防线。',
+    starScores: [35000, 52000, 70000],
+    birds: ['blue', 'blue', 'yellow', 'bomb'],
+    blocks: [
+      { x: 760, y: 570, w: 24, h: 120, material: 'glass' },
+      { x: 860, y: 570, w: 24, h: 120, material: 'glass' },
+      { x: 960, y: 570, w: 24, h: 120, material: 'glass' },
+      { x: 1060, y: 570, w: 24, h: 120, material: 'glass' },
+      { x: 910, y: 498, w: 340, h: 24, material: 'glass' },
+      { x: 830, y: 446, w: 24, h: 80, material: 'glass' },
+      { x: 910, y: 446, w: 24, h: 80, material: 'glass' },
+      { x: 990, y: 446, w: 24, h: 80, material: 'glass' },
+      { x: 910, y: 394, w: 220, h: 24, material: 'glass' },
+      { x: 870, y: 342, w: 24, h: 80, material: 'glass' },
+      { x: 950, y: 342, w: 24, h: 80, material: 'glass' },
+      { x: 910, y: 290, w: 120, h: 24, material: 'glass' }
+    ],
+    pigs: [
+      { x: 810, y: 613, type: 'normal' },
+      { x: 1010, y: 613, type: 'normal' },
+      { x: 870, y: 469, type: 'normal' },
+      { x: 950, y: 469, type: 'normal' },
+      { x: 910, y: 265, type: 'helmet' }
+    ]
+  },
+
+  {
+    id: 16,
+    name: '关卡 16: 悬空浮空岛',
+    description: '重型石梁架设于细木柱上方，击毁地基即可引发连锁坍塌。',
+    starScores: [48000, 68000, 88000],
+    birds: ['yellow', 'bomb', 'blue', 'red', 'yellow'],
+    blocks: [
+      { x: 820, y: 570, w: 24, h: 120, material: 'wood' },
+      { x: 1020, y: 570, w: 24, h: 120, material: 'wood' },
+      { x: 920, y: 498, w: 280, h: 24, material: 'stone' },
+      { x: 860, y: 436, w: 40, h: 100, material: 'stone' },
+      { x: 980, y: 436, w: 40, h: 100, material: 'stone' },
+      { x: 920, y: 374, w: 180, h: 24, material: 'stone' },
+      { x: 920, y: 322, w: 24, h: 80, material: 'glass' },
+      { x: 920, y: 270, w: 100, h: 24, material: 'wood' }
+    ],
+    pigs: [
+      { x: 920, y: 613, type: 'normal' },
+      { x: 920, y: 466, type: 'helmet' },
+      { x: 920, y: 337, type: 'king' },
+      { x: 920, y: 245, type: 'normal' }
+    ]
+  },
+
+  {
+    id: 17,
+    name: '关卡 17: 重装地道堡垒',
+    description: '低重心重型石头地堡，防御极其稳固，需要多次黑鸟重型爆破。',
+    starScores: [52000, 74000, 95000],
+    birds: ['bomb', 'bomb', 'yellow', 'blue'],
+    blocks: [
+      { x: 760, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 880, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 1000, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 880, y: 498, w: 300, h: 24, material: 'stone' },
+      { x: 820, y: 436, w: 40, h: 100, material: 'stone' },
+      { x: 940, y: 436, w: 40, h: 100, material: 'stone' },
+      { x: 880, y: 374, w: 200, h: 24, material: 'stone' }
+    ],
+    pigs: [
+      { x: 820, y: 610, type: 'helmet' },
+      { x: 940, y: 610, type: 'helmet' },
+      { x: 880, y: 461, type: 'king' },
+      { x: 880, y: 342, type: 'helmet' }
+    ]
+  },
+
+  {
+    id: 18,
+    name: '关卡 18: 螺旋双生塔',
+    description: '左右高塔由天桥相连，兼具木材弹性与石质刚性。',
+    starScores: [50000, 72000, 92000],
+    birds: ['yellow', 'blue', 'bomb', 'yellow', 'red'],
+    blocks: [
+      // 左塔
+      { x: 780, y: 570, w: 32, h: 120, material: 'wood' },
+      { x: 840, y: 570, w: 32, h: 120, material: 'wood' },
+      { x: 810, y: 498, w: 100, h: 24, material: 'wood' },
+      { x: 810, y: 436, w: 24, h: 100, material: 'stone' },
+      { x: 810, y: 374, w: 100, h: 24, material: 'wood' },
+      // 右塔
+      { x: 1000, y: 570, w: 32, h: 120, material: 'stone' },
+      { x: 1060, y: 570, w: 32, h: 120, material: 'stone' },
+      { x: 1030, y: 498, w: 100, h: 24, material: 'stone' },
+      { x: 1030, y: 436, w: 24, h: 100, material: 'glass' },
+      { x: 1030, y: 374, w: 100, h: 24, material: 'stone' },
+      // 跨空天桥
+      { x: 920, y: 342, w: 300, h: 24, material: 'glass' }
+    ],
+    pigs: [
+      { x: 810, y: 613, type: 'normal' },
+      { x: 1030, y: 610, type: 'helmet' },
+      { x: 810, y: 466, type: 'helmet' },
+      { x: 920, y: 305, type: 'king' }
+    ]
+  },
+
+  {
+    id: 19,
+    name: '关卡 19: 诸神之殿',
+    description: '四柱式经典神殿格局，多重屋檐与三角冰顶守护猪王。',
+    starScores: [58000, 82000, 105000],
+    birds: ['bomb', 'yellow', 'blue', 'bomb', 'yellow'],
+    blocks: [
+      { x: 760, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 860, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 960, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 1060, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 910, y: 498, w: 380, h: 24, material: 'stone' },
+      { x: 820, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 1000, y: 436, w: 24, h: 100, material: 'wood' },
+      { x: 910, y: 374, w: 240, h: 24, material: 'stone' },
+      { x: 870, y: 322, w: 24, h: 80, material: 'glass' },
+      { x: 950, y: 322, w: 24, h: 80, material: 'glass' },
+      { x: 910, y: 270, w: 140, h: 24, material: 'stone' },
+      { x: 910, y: 218, w: 24, h: 80, material: 'glass' }
+    ],
+    pigs: [
+      { x: 810, y: 610, type: 'helmet' },
+      { x: 1010, y: 610, type: 'helmet' },
+      { x: 910, y: 469, type: 'normal' },
+      { x: 910, y: 345, type: 'normal' },
+      { x: 910, y: 161, type: 'king' }
+    ]
+  },
+
+  {
+    id: 20,
+    name: '关卡 20: 猪王终极堡垒',
+    description: '20关终极考验：三重石壁、双重木核与双猪王统帅的关底大要塞！',
+    starScores: [65000, 95000, 125000],
+    birds: ['bomb', 'yellow', 'blue', 'bomb', 'yellow', 'red'],
+    blocks: [
+      // 一层外墙与立柱
+      { x: 740, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 860, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 980, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 1100, y: 570, w: 40, h: 120, material: 'stone' },
+      { x: 920, y: 498, w: 420, h: 24, material: 'stone' },
+      // 二层核心
+      { x: 800, y: 436, w: 32, h: 100, material: 'wood' },
+      { x: 920, y: 436, w: 32, h: 100, material: 'stone' },
+      { x: 1040, y: 436, w: 32, h: 100, material: 'wood' },
+      { x: 920, y: 374, w: 300, h: 24, material: 'stone' },
+      // 三层木冰结构
+      { x: 860, y: 322, w: 24, h: 80, material: 'wood' },
+      { x: 980, y: 322, w: 24, h: 80, material: 'wood' },
+      { x: 920, y: 270, w: 180, h: 24, material: 'glass' },
+      // 四层尖塔
+      { x: 920, y: 218, w: 40, h: 80, material: 'stone' },
+      { x: 920, y: 166, w: 100, h: 24, material: 'glass' }
+    ],
+    pigs: [
+      { x: 800, y: 610, type: 'helmet' },
+      { x: 1040, y: 610, type: 'helmet' },
+      { x: 920, y: 605, type: 'king' },
+      { x: 860, y: 469, type: 'normal' },
+      { x: 980, y: 469, type: 'normal' },
+      { x: 920, y: 233, type: 'king' }
+    ]
   }
 ];
