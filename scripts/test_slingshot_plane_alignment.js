@@ -40,7 +40,7 @@ async function verifyPlaneOnViewport(browser, viewport) {
 
       const groundY = app.canvas.height - 90;
       const slingshotTopY = ss.anchor.y; // 弹弓顶部 (叉口/发射锚点)
-      const slingshotBottomY = ss.anchor.y + 140; // 弹弓木架底部根部
+      const slingshotBottomY = ss.anchor.y + 80; // 弹弓木架底部根部
 
       // 模拟拉弓获取预测轨迹终点
       ss.isDragging = true;
@@ -51,12 +51,12 @@ async function verifyPlaneOnViewport(browser, viewport) {
       const dx = ss.anchor.x - ss.dragPos.x;
       const dy = ss.anchor.y - ss.dragPos.y;
       let px = ss.dragPos.x, py = ss.dragPos.y;
-      let vx = dx * 0.42, vy = dy * 0.42;
+      let vx = dx * 0.33, vy = dy * 0.33;
 
       for (let i = 0; i < 180; i++) {
         points.push({ x: px, y: py });
         px += vx; py += vy;
-        vx *= 0.99; vy = vy * 0.99 + 0.3333;
+        vx *= 0.99; vy = vy * 0.99 + 0.2222;
         if (py >= groundY - 18) {
           points.push({ x: px, y: groundY - 18 });
           break;

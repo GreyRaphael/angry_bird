@@ -48,7 +48,8 @@ async function runVerification() {
     const planeData = await page.evaluate(() => {
       const app = window.gameApp;
       const groundY = app.canvas.height - 90;
-      const slingshotBaseY = app.slingshot.anchor.y + 140;
+      // 弹弓木架高度与 src/game/Slingshot.js 中的 SLINGSHOT_MOUNT_HEIGHT 一致
+      const slingshotBaseY = app.slingshot.anchor.y + 80;
 
       // 寻找第一块放置在地面上的方块底边 Y 坐标
       let firstBlockBottomY = null;
@@ -128,7 +129,7 @@ async function runVerification() {
         // 轨迹推算初始速度向量
         const dx = ss.anchor.x - ss.dragPos.x;
         const dy = ss.anchor.y - ss.dragPos.y;
-        const launchVector = { x: dx * 0.30, y: dy * 0.30 };
+        const launchVector = { x: dx * 0.33, y: dy * 0.33 };
         const launchAngleDeg = (Math.atan2(launchVector.y, launchVector.x) * 180 / Math.PI).toFixed(1);
 
         return { pullAngleDeg, launchAngleDeg, pullVector, launchVector };

@@ -66,7 +66,7 @@ async function testResolution(browser, viewport) {
 
       const dx = ss.anchor.x - ss.dragPos.x;
       const dy = ss.anchor.y - ss.dragPos.y;
-      const launchSpeedFactor = 0.30;
+      const launchSpeedFactor = 0.33;
 
       let posX = ss.dragPos.x;
       let posY = ss.dragPos.y;
@@ -74,7 +74,7 @@ async function testResolution(browser, viewport) {
       let vy = dy * launchSpeedFactor;
 
       const frictionAir = 0.01;
-      const gravityStep = 1.2 * 0.001 * (16.666 * 16.666);
+      const gravityStep = 1.0 * 0.0008 * (16.666 * 16.666);
 
       const predictedPoints = [];
       const groundY = app.canvas.height - 90;

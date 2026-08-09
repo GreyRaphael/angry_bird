@@ -6,7 +6,7 @@ import Matter from 'matter-js';
 export class Pig {
   constructor(x, y, type = 'normal') {
     this.type = type;
-    
+
     const config = this.getPigConfig(type);
     this.radius = config.radius;
     this.maxHp = config.hp;
@@ -24,12 +24,12 @@ export class Pig {
   getPigConfig(type) {
     switch (type) {
       case 'helmet':
-        return { radius: 20, hp: 130, score: 8000, name: '头盔猪' };
+        return { radius: 20, hp: 130, score: 8000 };
       case 'king':
-        return { radius: 26, hp: 220, score: 15000, name: '猪国王' };
+        return { radius: 26, hp: 220, score: 15000 };
       case 'normal':
       default:
-        return { radius: 17, hp: 50, score: 5000, name: '普通猪' };
+        return { radius: 17, hp: 50, score: 5000 };
     }
   }
 

@@ -1,6 +1,6 @@
 import Matter from 'matter-js';
 import { PhysicsWorld } from './PhysicsWorld.js';
-import { Slingshot } from '../game/Slingshot.js';
+import { Slingshot, SLINGSHOT_MOUNT_HEIGHT } from '../game/Slingshot.js';
 import { ParticleSystem } from '../game/ParticleSystem.js';
 import { SoundSynthesizer } from '../audio/SoundSynthesizer.js';
 import { LevelManager } from '../levels/LevelManager.js';
@@ -15,7 +15,6 @@ import { Pig } from '../game/Pig.js';
 // ---- 游戏常量 ----
 const GROUND_HEIGHT = 90;              // 地面区域高度 (px)
 const SLINGSHOT_X = 220;               // 弹弓 X 坐标
-const SLINGSHOT_HEIGHT = 80;           // 弹弓木架高度 (地面到锚点)
 const LOAD_BUFFER_MS = 800;            // 关卡加载后忽略碰撞的缓冲时间 (ms)
 const MIN_COLLISION_IMPULSE = 2.0;     // 碰撞冲击力阈值 (忽略微小碰撞)
 const BLOCK_DESTROY_SCORE = 500;       // 方块被摧毁基础分值
@@ -75,7 +74,7 @@ export class GameApp {
 
     const groundY = height - GROUND_HEIGHT;
     this.physics.initBounds(width, height);
-    this.slingshot.anchor = { x: SLINGSHOT_X, y: groundY - SLINGSHOT_HEIGHT };
+    this.slingshot.anchor = { x: SLINGSHOT_X, y: groundY - SLINGSHOT_MOUNT_HEIGHT };
   }
 
   setupEventListeners() {
@@ -232,6 +231,8 @@ export class GameApp {
 
       [-0.2, 0.2].forEach(angleOffset => {
         const subBird = new BluesBird(pos.x, pos.y);
+        // 分裂子弹不允许再次触发技能，避免二次分裂/重复爆发
+        subBird.canTriggerAbility = false;
         Matter.World.add(this.physics.world, subBird.body);
 
         const speed = Math.hypot(vel.x, vel.y);

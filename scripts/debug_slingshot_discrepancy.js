@@ -71,13 +71,13 @@ async function runDiagnostic() {
         const ss = app.slingshot;
         const dx = ss.anchor.x - ss.dragPos.x;
         const dy = ss.anchor.y - ss.dragPos.y;
-        const launchSpeedFactor = 0.42;
+        const launchSpeedFactor = 0.33;
         let posX = ss.dragPos.x;
         let posY = ss.dragPos.y;
         let vx = dx * launchSpeedFactor;
         let vy = dy * launchSpeedFactor;
         const frictionAir = 0.01;
-        const gravityStep = 1.2 * 0.001 * (16.666 * 16.666);
+        const gravityStep = 1.0 * 0.0008 * (16.666 * 16.666);
         const groundY = app.canvas.height - 90;
 
         let finalX = posX;

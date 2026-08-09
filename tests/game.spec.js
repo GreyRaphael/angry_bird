@@ -83,4 +83,44 @@ test.describe('Angry Birds HTML5 - 端到端功能与物理测试套件', () => 
     const canvas = page.locator('#game-canvas');
     await expect(canvas).toBeVisible();
   });
+
+  test('6. 蓝鸟分裂子弹不能再次触发技能', async ({ page }) => {
+    await page.locator('#btn-start-game').click();
+
+    // 进入第 4 关（首鸟为蓝鸟）
+    await page.locator('.level-card-btn').nth(3).click();
+
+    const anchor = await page.evaluate(() => window.gameApp.slingshot.anchor);
+    await page.mouse.move(anchor.x, anchor.y);
+    await page.mouse.down();
+    await page.mouse.move(anchor.x - 80, anchor.y + 40, { steps: 6 });
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+
+    const beforeCount = await page.evaluate(() => window.gameApp.flyingBirds.length);
+
+    // 分裂：生成 2 颗子鸟
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(200);
+
+    const afterSplit = await page.evaluate((before) => {
+      const app = window.gameApp;
+      return {
+        count: app.flyingBirds.length,
+        subBirds: app.flyingBirds.slice(before).map(b => b.canTriggerAbility)
+      };
+    }, beforeCount);
+
+    expect(afterSplit.count - beforeCount).toBe(2);
+    afterSplit.subBirds.forEach(canTrigger => {
+      expect(canTrigger).toBe(false);
+    });
+
+    // 再次触发技能不应产生新的分裂子弹
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(200);
+    const finalCount = await page.evaluate(() => window.gameApp.flyingBirds.length);
+    expect(finalCount).toBe(afterSplit.count);
+  });
 });

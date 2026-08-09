@@ -19,6 +19,7 @@ export class Bird {
 
     this.state = 'idle'; // idle | aiming | flying | ability_used | dead
     this.abilityUsed = false;
+    this.canTriggerAbility = true; // 分裂子弹等派生体置 false，防止二次触发技能
     this.flightTime = 0;
   }
 
@@ -33,7 +34,7 @@ export class Bird {
   }
 
   triggerAbility() {
-    if (this.state === 'flying' && !this.abilityUsed) {
+    if (this.canTriggerAbility && this.state === 'flying' && !this.abilityUsed) {
       this.abilityUsed = true;
       this.state = 'ability_used';
       return true;

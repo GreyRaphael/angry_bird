@@ -426,8 +426,10 @@ export const PRESET_LEVELS = [
     pigs: [
       { x: 920, y: 613, type: 'normal' },
       { x: 920, y: 466, type: 'helmet' },
-      { x: 920, y: 337, type: 'king' },
-      { x: 920, y: 245, type: 'normal' }
+      // 猪 2 (king) 从 x=920 移到 x=870，避免嵌入玻璃柱 (block[6])
+      { x: 870, y: 336, type: 'king' },
+      // 猪 3 (normal) y=245→241，避免嵌入顶部木梁 (block[7], top=258)
+      { x: 920, y: 241, type: 'normal' }
     ]
   },
 
@@ -545,7 +547,8 @@ export const PRESET_LEVELS = [
       { x: 920, y: 605, type: 'king' },
       { x: 860, y: 469, type: 'normal' },
       { x: 980, y: 469, type: 'normal' },
-      { x: 920, y: 233, type: 'king' }
+      // 猪 5 (king) 从 x=920 移到 x=870，避免嵌入石柱 (block[12])
+      { x: 870, y: 232, type: 'king' }
     ]
   }
 ];

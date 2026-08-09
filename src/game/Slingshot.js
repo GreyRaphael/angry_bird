@@ -1,12 +1,17 @@
 import Matter from 'matter-js';
 
+// 弹弓物理与渲染基准常量（作为唯一事实来源，供游戏逻辑和各验证脚本共用）
+export const LAUNCH_SPEED_FACTOR = 0.33;
+export const SLINGSHOT_MOUNT_HEIGHT = 80;
+export const SLINGSHOT_MAX_RADIUS = 85;
+
 /**
  * Slingshot - 弹弓与轨迹预测算法
  */
 export class Slingshot {
   constructor(anchorX, anchorY) {
     this.anchor = { x: anchorX, y: anchorY };
-    this.maxRadius = 85;
+    this.maxRadius = SLINGSHOT_MAX_RADIUS;
     this.currentBird = null;
 
     this.isDragging = false;
@@ -56,10 +61,9 @@ export class Slingshot {
     const stretchDist = Math.sqrt(dx * dx + dy * dy);
 
     if (stretchDist > 15) {
-      // 计算发射速度向量：拉伸量越大初速度越大 (0.42 与轨迹线 100% 对齐)
-      const launchSpeedFactor = 0.33;
-      const vx = dx * launchSpeedFactor;
-      const vy = dy * launchSpeedFactor;
+      // 计算发射速度向量：拉伸量越大初速度越大
+      const vx = dx * LAUNCH_SPEED_FACTOR;
+      const vy = dy * LAUNCH_SPEED_FACTOR;
 
       const launchedBird = this.currentBird;
       this.currentBird = null;
@@ -101,22 +105,21 @@ export class Slingshot {
     }
   }
 
-  // 渲染物理 100% 对齐的抛物线轨迹虚线 (基准面精确对齐弹弓底座木架根部 this.anchor.y + 80)
+  // 渲染物理 100% 对齐的抛物线轨迹虚线 (基准面精确对齐弹弓底座木架根部)
   drawTrajectory(ctx, groundY) {
     if (!this.isDragging) return;
 
-    const targetGroundY = groundY || (this.anchor.y + 80);
+    const targetGroundY = groundY || (this.anchor.y + SLINGSHOT_MOUNT_HEIGHT);
     const dx = this.anchor.x - this.dragPos.x;
     const dy = this.anchor.y - this.dragPos.y;
     const stretchDist = Math.sqrt(dx * dx + dy * dy);
 
     if (stretchDist < 15) return;
 
-    const launchSpeedFactor = 0.33;
     let posX = this.dragPos.x;
     let posY = this.dragPos.y;
-    let vx = dx * launchSpeedFactor;
-    let vy = dy * launchSpeedFactor;
+    let vx = dx * LAUNCH_SPEED_FACTOR;
+    let vy = dy * LAUNCH_SPEED_FACTOR;
 
     // Matter.js 真实物理步长与空气阻力参数
     const frictionAir = 0.01; // Matter 默认每帧空气阻力 1%
@@ -172,7 +175,7 @@ export class Slingshot {
 
       // 弹弓木头支架底座 (80px 高度，基准面与建筑物地面 100% 对齐)
       ctx.beginPath();
-      ctx.moveTo(this.anchor.x, this.anchor.y + 80);
+      ctx.moveTo(this.anchor.x, this.anchor.y + SLINGSHOT_MOUNT_HEIGHT);
       ctx.lineTo(this.anchor.x, this.anchor.y);
       ctx.lineTo(leftFork.x, leftFork.y);
       ctx.moveTo(this.anchor.x, this.anchor.y);
