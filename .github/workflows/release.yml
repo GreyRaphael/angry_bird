@@ -28,8 +28,15 @@ jobs:
 
       - name: Syntax check & unit tests
         run: |
-          pnpm run check
-          pnpm run test:unit
+          set +e
+          out=$( { node -v; pnpm -v; pnpm run check && pnpm run test:unit; } 2>&1 )
+          code=$?
+          echo "$out"
+          if [ $code -ne 0 ]; then
+            msg=$(echo "$out" | grep -vE '^\s*(✔|▶)' | tail -40 | head -c 3000 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+            echo "::error title=check-failed::$msg"
+            exit $code
+          fi
 
       - name: Build
         run: pnpm build
