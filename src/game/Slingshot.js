@@ -1,12 +1,17 @@
-import Matter from 'matter-js';
+import { PHYSICS_FIXED_DT, PHYSICS_GRAVITY } from '../core/PhysicsWorld.js';
 
-// 弹弓物理与渲染基准常量（作为唯一事实来源，供游戏逻辑和各验证脚本共用）
-export const LAUNCH_SPEED_FACTOR = 0.33;
+// 弹弓物理与渲染基准常量
 export const SLINGSHOT_MOUNT_HEIGHT = 80;
-export const SLINGSHOT_MAX_RADIUS = 85;
+
+const LAUNCH_SPEED_FACTOR = 0.33;
+const SLINGSHOT_MAX_RADIUS = 85;
+const MIN_STRETCH_DIST = 15;
+const GRAB_RADIUS = 80;
+const MIN_BACK_RATIO = 0.065; // 确保拉动始终位于左半球（vx > 0）
+const TRAJECTORY_MAX_STEPS = 180;
 
 /**
- * Slingshot - 弹弓与轨迹预测算法
+ * Slingshot - 弹弓与半隐式 Verlet 轨迹预测
  */
 export class Slingshot {
   constructor(anchorX, anchorY) {
@@ -19,11 +24,24 @@ export class Slingshot {
 
     this.onLaunchCallback = null;
     this.onStretchCallback = null;
+
+    // 预分配轨迹点缓冲，避免瞄准时每帧产生 180+ 临时对象与 rgba 字符串 GC
+    this._trajX = new Float32Array(TRAJECTORY_MAX_STEPS + 1);
+    this._trajY = new Float32Array(TRAJECTORY_MAX_STEPS + 1);
+  }
+
+  reset() {
+    this.currentBird = null;
+    this.isDragging = false;
+    this.dragPos.x = this.anchor.x;
+    this.dragPos.y = this.anchor.y;
   }
 
   attachBird(bird) {
-    this.currentBird = bird;
-    this.dragPos = { x: this.anchor.x, y: this.anchor.y };
+    this.isDragging = false;
+    this.currentBird = bird || null;
+    this.dragPos.x = this.anchor.x;
+    this.dragPos.y = this.anchor.y;
     if (this.currentBird) {
       this.currentBird.setPos(this.anchor.x, this.anchor.y);
       this.currentBird.state = 'aiming';
@@ -35,9 +53,9 @@ export class Slingshot {
 
     const dx = x - this.anchor.x;
     const dy = y - this.anchor.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
+    const dist = Math.hypot(dx, dy);
 
-    if (dist < 80) {
+    if (dist < GRAB_RADIUS) {
       this.isDragging = true;
       this.updateDragPos(x, y);
       return true;
@@ -54,19 +72,24 @@ export class Slingshot {
     if (!this.isDragging) return;
     this.isDragging = false;
 
-    if (!this.currentBird) return;
+    if (!this.currentBird) {
+      this.dragPos.x = this.anchor.x;
+      this.dragPos.y = this.anchor.y;
+      return;
+    }
 
     const dx = this.anchor.x - this.dragPos.x;
     const dy = this.anchor.y - this.dragPos.y;
-    const stretchDist = Math.sqrt(dx * dx + dy * dy);
+    const stretchDist = Math.hypot(dx, dy);
 
-    if (stretchDist > 15) {
-      // 计算发射速度向量：拉伸量越大初速度越大
+    if (stretchDist >= MIN_STRETCH_DIST) {
       const vx = dx * LAUNCH_SPEED_FACTOR;
       const vy = dy * LAUNCH_SPEED_FACTOR;
 
       const launchedBird = this.currentBird;
       this.currentBird = null;
+      this.dragPos.x = this.anchor.x;
+      this.dragPos.y = this.anchor.y;
 
       launchedBird.launch({ x: vx, y: vy });
 
@@ -74,27 +97,30 @@ export class Slingshot {
         this.onLaunchCallback(launchedBird);
       }
     } else {
-      // 距离太小取消发射放回原位
+      // 拉伸不足取消发射，同时重置 dragPos 与小鸟位置
+      this.dragPos.x = this.anchor.x;
+      this.dragPos.y = this.anchor.y;
       this.currentBird.setPos(this.anchor.x, this.anchor.y);
     }
   }
 
   updateDragPos(x, y) {
-    if (typeof x !== 'number' || Number.isNaN(x) || typeof y !== 'number' || Number.isNaN(y)) return;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
 
-    const dx = x - this.anchor.x;
-    const dy = y - this.anchor.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
+    const rawDx = x - this.anchor.x;
+    const rawDy = y - this.anchor.y;
 
-    // 极坐标角度约束：仅允许在弹弓后方 (左半球) 拉伸，保持向量角度 100% 连续无畸变
-    let angle = Math.atan2(dy, dx);
-    if (Math.cos(angle) > 0.05) {
-      angle = dy >= 0 ? Math.PI * 0.48 : -Math.PI * 0.48;
-    }
+    // 笛卡尔左半球约束：始终保持 dx <= -|dy| * MIN_BACK_RATIO，杜绝向后发射且跨越 dy=0 无角度跳变
+    const minLeftDx = -Math.abs(rawDy) * MIN_BACK_RATIO;
+    const dx = rawDx > minLeftDx ? minLeftDx : rawDx;
+    const dy = rawDy;
 
+    const dist = Math.hypot(dx, dy);
     const clampedDist = Math.min(dist, this.maxRadius);
-    this.dragPos.x = this.anchor.x + Math.cos(angle) * clampedDist;
-    this.dragPos.y = this.anchor.y + Math.sin(angle) * clampedDist;
+    const scale = dist > 0 ? clampedDist / dist : 0;
+
+    this.dragPos.x = this.anchor.x + dx * scale;
+    this.dragPos.y = this.anchor.y + dy * scale;
 
     if (this.currentBird) {
       this.currentBird.setPos(this.dragPos.x, this.dragPos.y);
@@ -105,111 +131,125 @@ export class Slingshot {
     }
   }
 
-  // 渲染物理 100% 对齐的抛物线轨迹虚线 (基准面精确对齐弹弓底座木架根部)
-  drawTrajectory(ctx, groundY) {
+  /**
+   * 渲染与 Matter.js 0.19.0 半隐式 Verlet 步进严格一致的预测轨迹
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} groundY
+   * @param {{x: number, y: number, scale: number}} [gravity]
+   */
+  drawTrajectory(ctx, groundY, gravity = PHYSICS_GRAVITY) {
     if (!this.isDragging) return;
 
     const targetGroundY = groundY || (this.anchor.y + SLINGSHOT_MOUNT_HEIGHT);
     const dx = this.anchor.x - this.dragPos.x;
     const dy = this.anchor.y - this.dragPos.y;
-    const stretchDist = Math.sqrt(dx * dx + dy * dy);
+    const stretchDist = Math.hypot(dx, dy);
 
-    if (stretchDist < 15) return;
+    if (stretchDist < MIN_STRETCH_DIST) return;
+
+    const birdRadius = this.currentBird?.radius ?? 18;
+    const frictionAir = this.currentBird?.body?.frictionAir ?? 0.01;
+    const dtSq = PHYSICS_FIXED_DT * PHYSICS_FIXED_DT;
+    const gx = (gravity?.x ?? 0) * (gravity?.scale ?? PHYSICS_GRAVITY.scale) * dtSq;
+    const gy = (gravity?.y ?? PHYSICS_GRAVITY.y) * (gravity?.scale ?? PHYSICS_GRAVITY.scale) * dtSq;
+    const airDecay = 1 - frictionAir;
 
     let posX = this.dragPos.x;
     let posY = this.dragPos.y;
     let vx = dx * LAUNCH_SPEED_FACTOR;
     let vy = dy * LAUNCH_SPEED_FACTOR;
 
-    // Matter.js 真实物理步长与空气阻力参数
-    const frictionAir = 0.01; // Matter 默认每帧空气阻力 1%
-    const gravityStep = 1.0 * 0.0008 * (16.666 * 16.666); // 约 0.2222 px/frame^2
+    let count = 0;
+    for (let i = 0; i < TRAJECTORY_MAX_STEPS; i++) {
+      this._trajX[count] = posX;
+      this._trajY[count] = posY;
+      count++;
 
-    const points = [];
-    const maxSteps = 180;
-
-    for (let i = 0; i < maxSteps; i++) {
-      points.push({ x: posX, y: posY });
-
+      // 与 Matter.js Body.update 保持一致：先更新速度（空气阻力 + 重力），再积分位置
+      vx = vx * airDecay + gx;
+      vy = vy * airDecay + gy;
       posX += vx;
       posY += vy;
 
-      // X 与 Y 轴同时施加空气阻力衰减
-      vx *= (1 - frictionAir);
-      vy = vy * (1 - frictionAir) + gravityStep;
-
-      // 若轨迹触及地面，提前截断虚线 (18px 代表红鸟半径，使终点精准平铺于地表)
-      if (targetGroundY && posY >= targetGroundY - 18) {
-        points.push({ x: posX, y: targetGroundY - 18 });
+      if (targetGroundY && posY >= targetGroundY - birdRadius) {
+        this._trajX[count] = posX;
+        this._trajY[count] = targetGroundY - birdRadius;
+        count++;
         break;
       }
     }
 
-    // 绘制脉动发光虚线轨迹
     ctx.save();
-    const totalPoints = points.length;
-    points.forEach((pt, index) => {
-      if (index % 2 === 0) {
-        const alpha = (1 - index / totalPoints) * 0.85;
-        const radius = Math.max((1 - index / totalPoints) * 5, 2);
+    ctx.fillStyle = '#fbbf24';
+    for (let i = 0; i < count; i += 2) {
+      const t = 1 - i / count;
+      ctx.globalAlpha = t * 0.85;
+      const radius = Math.max(t * 5, 2);
 
-        ctx.fillStyle = `rgba(251, 191, 36, ${alpha})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    });
+      ctx.beginPath();
+      ctx.arc(this._trajX[i], this._trajY[i], radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
   drawSlingshotStructure(ctx, layer = 'back') {
-    const leftFork = { x: this.anchor.x - 16, y: this.anchor.y - 12 };
-    const rightFork = { x: this.anchor.x + 16, y: this.anchor.y - 12 };
+    const leftForkX = this.anchor.x - 16;
+    const leftForkY = this.anchor.y - 12;
+    const rightForkX = this.anchor.x + 16;
+    const rightForkY = this.anchor.y - 12;
+
+    // 计算皮兜沿拉伸方向向后偏移的锚点（拖拽时紧贴小鸟背面）
+    const pullDx = this.dragPos.x - this.anchor.x;
+    const pullDy = this.dragPos.y - this.anchor.y;
+    const pullDist = Math.hypot(pullDx, pullDy);
+    const birdR = this.currentBird?.radius ?? 14;
+    const pouchOffset = this.isDragging && pullDist > 1 ? birdR * 0.55 : 0;
+    const dirX = pullDist > 1 ? pullDx / pullDist : -1;
+    const dirY = pullDist > 1 ? pullDy / pullDist : 0;
+    const pouchX = this.isDragging ? this.dragPos.x + dirX * pouchOffset : this.anchor.x;
+    const pouchY = this.isDragging ? this.dragPos.y + dirY * pouchOffset : this.anchor.y + 4;
 
     if (layer === 'back') {
-      // 后皮筋与后木架 (木架底座精准对齐 groundY 地面顶边缘)
       ctx.save();
       ctx.strokeStyle = '#451a03';
       ctx.lineWidth = 14;
-      ctx.lineCap = 'butt'; // 改为 butt 消除延伸笔触，使底座物理与视觉 100% 齐平
+      ctx.lineCap = 'butt';
 
-      // 弹弓木头支架底座 (80px 高度，基准面与建筑物地面 100% 对齐)
+      // 弹弓木架支架 (底座精准齐平 GROUND_Y)
       ctx.beginPath();
       ctx.moveTo(this.anchor.x, this.anchor.y + SLINGSHOT_MOUNT_HEIGHT);
       ctx.lineTo(this.anchor.x, this.anchor.y);
-      ctx.lineTo(leftFork.x, leftFork.y);
+      ctx.lineTo(leftForkX, leftForkY);
       ctx.moveTo(this.anchor.x, this.anchor.y);
-      ctx.lineTo(rightFork.x, rightFork.y);
+      ctx.lineTo(rightForkX, rightForkY);
       ctx.stroke();
 
-      if (this.isDragging) {
-        // 后皮筋 (连接左叉与小鸟)
-        ctx.strokeStyle = '#27272a';
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.moveTo(leftFork.x, leftFork.y);
-        ctx.lineTo(this.dragPos.x - 10, this.dragPos.y);
-        ctx.stroke();
-      }
+      // 后皮筋（静止时展示自然垂挂的橡皮筋，拉伸时连接至皮兜）
+      ctx.strokeStyle = '#27272a';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(leftForkX, leftForkY);
+      ctx.lineTo(pouchX, pouchY);
+      ctx.stroke();
+
+      // 皮兜绘制在 back 层（小鸟背后），避免遮挡小鸟面部
+      ctx.fillStyle = '#52525b';
+      ctx.beginPath();
+      ctx.arc(pouchX, pouchY, this.isDragging ? 11 : 7, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     } else if (layer === 'front') {
-      if (this.isDragging) {
-        // 前皮筋 (连接右叉与小鸟)
-        ctx.save();
-        ctx.strokeStyle = '#3f3f46';
-        ctx.lineWidth = 7;
-        ctx.beginPath();
-        ctx.moveTo(rightFork.x, rightFork.y);
-        ctx.lineTo(this.dragPos.x + 10, this.dragPos.y);
-        ctx.stroke();
-
-        // 弹弓皮兜
-        ctx.fillStyle = '#71717a';
-        ctx.beginPath();
-        ctx.arc(this.dragPos.x, this.dragPos.y, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+      ctx.save();
+      ctx.strokeStyle = '#3f3f46';
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(rightForkX, rightForkY);
+      ctx.lineTo(pouchX, pouchY);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 }
