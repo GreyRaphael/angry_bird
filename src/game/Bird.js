@@ -37,6 +37,7 @@ export class Bird {
 
   launch(velocity) {
     Matter.Body.setStatic(this.body, false);
+    Matter.Sleeping.set(this.body, false);
     Matter.Body.setVelocity(this.body, velocity);
     this.state = 'flying';
   }

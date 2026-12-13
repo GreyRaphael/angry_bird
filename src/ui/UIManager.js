@@ -119,13 +119,6 @@ export class UIManager {
       }, { signal });
     }
 
-    // 首次发射后自动隐藏底部操作提示条
-    window.addEventListener('pointerup', () => {
-      if (!this._tipDismissed && this.gameApp.state === 'settling') {
-        this.dismissTipBanner();
-      }
-    }, { signal });
-
     // Escape 键关闭可关闭弹窗或退出编辑器
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
@@ -156,6 +149,7 @@ export class UIManager {
   }
 
   dismissTipBanner() {
+    if (this._tipDismissed) return;
     this._tipDismissed = true;
     const banner = document.getElementById('game-tip-banner');
     if (banner) {

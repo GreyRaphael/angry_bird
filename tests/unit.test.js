@@ -578,6 +578,63 @@ describe('Bird / BirdTypes, Slingshot, and PhysicsWorld invariants', () => {
     assert.ok(maxDrift < 0.5, `Trajectory drift over 90 steps should be < 0.5px, got ${maxDrift.toFixed(6)}px`);
     physics.destroy();
   });
+
+  it('wakes sleeping static birds on launch after sitting idle on the slingshot (> 60 ticks)', () => {
+    const physics = new PhysicsWorld();
+    const anchorX = 220;
+    const anchorY = 550;
+    const slingshot = new Slingshot(anchorX, anchorY);
+    const bird = new RedBird(anchorX, anchorY);
+
+    physics.addBody(bird.body);
+    slingshot.attachBird(bird);
+
+    // Step 90 frames (1.5s) while bird sits static on slingshot so Matter.js puts it to sleep
+    for (let i = 0; i < 90; i++) {
+      physics.step(PHYSICS_FIXED_DT);
+    }
+    assert.equal(bird.body.isSleeping, true, 'Static bird should be asleep after > 60 idle ticks');
+
+    assert.equal(slingshot.handlePointerDown(anchorX, anchorY), true);
+    slingshot.handlePointerMove(anchorX - 70, anchorY + 35);
+
+    const { ctx } = createMockCanvas2D();
+    slingshot.drawTrajectory(ctx, GROUND_Y, physics.getGravity());
+    const predX = Float32Array.from(slingshot._trajX);
+    const predY = Float32Array.from(slingshot._trajY);
+
+    const launchPosX = bird.body.position.x;
+    slingshot.handlePointerUp();
+
+    assert.equal(bird.body.isStatic, false, 'Launched bird must be dynamic');
+    assert.equal(bird.body.isSleeping, false, 'Launched bird must be woken from sleep');
+
+    let maxDrift = 0;
+    for (let step = 1; step <= 45; step++) {
+      physics.step(PHYSICS_FIXED_DT);
+      const drift = Math.hypot(
+        bird.body.position.x - predX[step],
+        bird.body.position.y - predY[step]
+      );
+      if (drift > maxDrift) maxDrift = drift;
+    }
+
+    assert.ok(
+      bird.body.position.x - launchPosX > 300,
+      `Launched bird must physically advance forward, moved ${(bird.body.position.x - launchPosX).toFixed(1)}px`
+    );
+    assert.ok(maxDrift < 0.5, `Woken bird trajectory drift should be < 0.5px, got ${maxDrift.toFixed(6)}px`);
+
+    // ChuckBird boost must also wake a sleeping body before applying boost velocity
+    const chuck = new ChuckBird(300, 300);
+    physics.addBody(chuck.body);
+    chuck.launch({ x: 5, y: 0 });
+    Matter.Sleeping.set(chuck.body, true);
+    assert.equal(chuck.triggerAbility(), true);
+    assert.equal(chuck.body.isSleeping, false);
+
+    physics.destroy();
+  });
 });
 
 describe('ParticleSystem & SoundSynthesizer invariants', () => {

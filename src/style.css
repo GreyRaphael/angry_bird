@@ -200,7 +200,7 @@ canvas {
   color: #e2e8f0;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   transition: opacity 0.25s ease, transform 0.25s ease;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .game-tip-text {
@@ -208,6 +208,7 @@ canvas {
 }
 
 .btn-tip-close {
+  pointer-events: auto;
   flex-shrink: 0;
   width: 24px;
   height: 24px;

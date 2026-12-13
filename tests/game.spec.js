@@ -109,11 +109,23 @@ test.describe('Angry Birds HTML5 - E2E Functional & UI Suite', () => {
         state: 'settling'
       });
 
-    const launchVx = await page.evaluate(() => window.gameApp.activeBird?.body?.velocity?.x ?? 0);
-    expect(launchVx).toBeGreaterThan(10);
+    const launchSnapshot = await page.evaluate(() => {
+      const b = window.gameApp.activeBird;
+      return {
+        vx: b?.body?.velocity?.x ?? 0,
+        x: b?.body?.position?.x ?? 0,
+        isSleeping: Boolean(b?.body?.isSleeping)
+      };
+    });
+    expect(launchSnapshot.vx).toBeGreaterThan(10);
+    expect(launchSnapshot.isSleeping).toBe(false);
 
-    // Dismiss tip banner via close button and confirm it stays hidden
-    await page.locator('#btn-tip-dismiss').click();
+    // Verify bird physically flies forward across frames (not frozen at release point)
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.activeBird?.body?.position?.x ?? 0))
+      .toBeGreaterThan(launchSnapshot.x + 180);
+
+    // Tip banner auto-dismisses immediately on first launch
     await expect(page.locator('#game-tip-banner')).toBeHidden();
   });
 
@@ -382,5 +394,59 @@ test.describe('Angry Birds HTML5 - E2E Functional & UI Suite', () => {
       window.gameApp.ui.showGameOver(true, 15000, 10000, 27000, 2, 2000);
     });
     await expect(page.locator('#btn-result-next')).toBeHidden();
+  });
+
+  test('7. Sleeping bird launch regression: bird launches & flies after >1s idle wait on Level 1 + manual tip dismiss', async ({ page }) => {
+    await page.locator('#btn-start-game').click();
+    await page.locator('.level-card-btn').first().click();
+    await expect(page.locator('#level-select-modal')).toBeHidden();
+    await expect(page.locator('#game-tip-banner')).toBeVisible();
+
+    // Verify manual close button still dismisses tip banner cleanly
+    await page.locator('#btn-tip-dismiss').click();
+    await expect(page.locator('#game-tip-banner')).toBeHidden();
+
+    // Wait until Matter.js enableSleeping puts the static bird on the slingshot to sleep (>60 ticks / ~1s)
+    await expect
+      .poll(() => page.evaluate(() => Boolean(window.gameApp.slingshot.currentBird?.body?.isSleeping)), {
+        timeout: 5000
+      })
+      .toBe(true);
+
+    const dragCoords = await page.evaluate(() => {
+      const app = window.gameApp;
+      const { x, y } = app.slingshot.anchor;
+      return {
+        start: app.worldToScreen(x, y),
+        end: app.worldToScreen(x - 75, y + 35)
+      };
+    });
+
+    await page.mouse.move(dragCoords.start.x, dragCoords.start.y);
+    await page.mouse.down();
+    await page.mouse.move(dragCoords.end.x, dragCoords.end.y, { steps: 10 });
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.slingshot.isDragging))
+      .toBe(true);
+    await page.mouse.up();
+
+    // Bird must wake immediately upon launch and physically fly across the world
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const b = window.gameApp.activeBird;
+          return {
+            flyingCount: window.gameApp.flyingBirds.length,
+            isStatic: Boolean(b?.body?.isStatic),
+            isSleeping: Boolean(b?.body?.isSleeping)
+          };
+        })
+      )
+      .toEqual({ flyingCount: 1, isStatic: false, isSleeping: false });
+
+    const releaseX = await page.evaluate(() => window.gameApp.activeBird?.body?.position?.x ?? 0);
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.activeBird?.body?.position?.x ?? 0))
+      .toBeGreaterThan(releaseX + 200);
   });
 });

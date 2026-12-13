@@ -45,6 +45,7 @@ export class ChuckBird extends Bird {
     );
 
     const angle = currentSpeed > 0.1 ? Math.atan2(currentVel.y, currentVel.x) : 0;
+    Matter.Sleeping.set(this.body, false);
     Matter.Body.setVelocity(this.body, {
       x: Math.cos(angle) * targetSpeed,
       y: Math.sin(angle) * targetSpeed

@@ -190,6 +190,7 @@ export class GameApp {
 
     this.slingshot.onLaunchCallback = (bird) => {
       this.sound.playSwoosh();
+      this.ui.dismissTipBanner();
       this.activeBird = bird;
       this.flyingBirds.push(bird);
       this.collisionSystem.registerBird(bird);
@@ -525,7 +526,7 @@ export class GameApp {
       if (isOut) continue;
 
       const speed = Math.hypot(bird.body.velocity.x, bird.body.velocity.y);
-      if (this.evalElapsedMs < MIN_EVAL_MS || speed >= BIRD_STOP_SPEED) {
+      if (this.evalElapsedMs < MIN_EVAL_MS || (!bird.body.isSleeping && speed >= BIRD_STOP_SPEED)) {
         allBirdsSettled = false;
         break;
       }
