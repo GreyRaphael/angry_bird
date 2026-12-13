@@ -1,14 +1,17 @@
 {
   "name": "angry_bird",
-  "version": "1.1.0",
-  "description": "2D 刚体物理愤怒的小鸟 (HTML5 Canvas + Matter.js + Web Audio + Level Editor + Playwright E2E)",
-  "main": "index.js",
+  "version": "1.2.0",
+  "private": true,
+  "description": "2D 刚体物理愤怒的小鸟 (HTML5 Canvas + Matter.js + Web Audio + Level Editor + Unit & Playwright E2E Tests)",
   "scripts": {
     "dev": "vite --port 3000 --strictPort --host",
     "build": "vite build",
     "preview": "vite preview",
+    "check": "node --check src/main.js src/core/GameApp.js src/core/PhysicsWorld.js src/core/EnvironmentRenderer.js src/core/CollisionDamageSystem.js src/core/InputController.js src/game/Bird.js src/game/BirdTypes.js src/game/Block.js src/game/Pig.js src/game/Slingshot.js src/game/ParticleSystem.js src/audio/SoundSynthesizer.js src/levels/LevelData.js src/levels/LevelManager.js src/ui/UIManager.js src/ui/LevelEditor.js",
+    "test:unit": "node --test tests/unit.test.js",
+    "test:e2e": "playwright test",
     "test": "playwright test",
-    "verify": "node scripts/verify_playwright.js"
+    "verify": "pnpm run check && pnpm run test:unit && pnpm build && pnpm test"
   },
   "keywords": [],
   "author": "",
@@ -27,7 +30,6 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
-    "playwright": "^1.62.1",
     "vite": "^8.2.0"
   }
 }

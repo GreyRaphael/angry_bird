@@ -1,126 +1,386 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('Angry Birds HTML5 - 端到端功能与物理测试套件', () => {
+test.describe('Angry Birds HTML5 - E2E Functional & UI Suite', () => {
+  let consoleErrors = [];
+  let pageErrors = [];
 
   test.beforeEach(async ({ page }) => {
-    // 监听全局 Console 错误与 Uncaught Exception
-    page.on('console', msg => {
+    consoleErrors = [];
+    pageErrors = [];
+
+    page.on('console', (msg) => {
       if (msg.type() === 'error') {
-        console.error(`❌ Console Error: ${msg.text()}`);
+        consoleErrors.push(msg.text());
       }
     });
-    page.on('pageerror', err => {
-      console.error(`❌ Uncaught Page Exception: ${err.message}`);
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
     });
 
     await page.goto('/');
+    await page.waitForFunction(() => Boolean(window.gameApp && window.gameApp.slingshot));
   });
 
-  test('1. 游戏画板 Canvas 与 UI 结构正确渲染', async ({ page }) => {
-    const canvas = page.locator('#game-canvas');
-    const particleCanvas = page.locator('#particle-canvas');
-    const mainMenuModal = page.locator('#main-menu-modal');
-
-    await expect(canvas).toBeVisible();
-    await expect(particleCanvas).toBeVisible();
-    await expect(mainMenuModal).toBeVisible();
+  test.afterEach(() => {
+    expect(consoleErrors, 'Browser console errors detected').toEqual([]);
+    expect(pageErrors, 'Uncaught page exceptions detected').toEqual([]);
   });
 
-  test('2. 关卡加载与 HUD 元素正确更新', async ({ page }) => {
-    // 点击“开始游戏”打开关卡选择
+  test('1. Main menu, 20-level grid, clamped progress & corrupt localStorage recovery', async ({ page }) => {
+    await expect(page.locator('#game-canvas')).toBeVisible();
+    await expect(page.locator('#particle-canvas')).toBeVisible();
+    await expect(page.locator('#main-menu-modal')).toBeVisible();
+
+    // Seed corrupted & out-of-range progress and verify clamping + highScore rendering
+    await page.evaluate(() => {
+      localStorage.setItem(
+        'angry_birds_progress',
+        JSON.stringify({
+          1: { stars: 99, highScore: 42000 },
+          2: { stars: -5, highScore: 0 }
+        })
+      );
+      window.gameApp.levelManager.progress = window.gameApp.levelManager.loadProgress();
+    });
+
     await page.locator('#btn-start-game').click();
     await expect(page.locator('#level-select-modal')).toBeVisible();
 
-    // 点击第一关
+    const cards = page.locator('#level-grid-container button.level-card-btn[type="button"]');
+    await expect(cards).toHaveCount(20);
+    await expect(cards.nth(0).locator('.level-stars')).toHaveText('★★★');
+    await expect(cards.nth(0).locator('.level-highscore')).toHaveText('BEST 42000');
+    await expect(cards.nth(1).locator('.level-stars')).toHaveText('☆☆☆');
+
+    // Verify recovery from unparseable localStorage JSON on reload
+    await page.evaluate(() => {
+      localStorage.setItem('angry_birds_progress', '{corrupt-json');
+    });
+    await page.reload();
+    await page.waitForFunction(() => Boolean(window.gameApp));
+    await page.locator('#btn-start-game').click();
+    await expect(cards).toHaveCount(20);
+    await expect(cards.nth(0).locator('.level-stars')).toHaveText('☆☆☆');
+  });
+
+  test('2. Real slingshot drag-and-launch via worldToScreen & tip dismissal', async ({ page }) => {
+    await page.locator('#btn-start-game').click();
     await page.locator('.level-card-btn').first().click();
     await expect(page.locator('#level-select-modal')).toBeHidden();
-
-    // 检查 HUD
     await expect(page.locator('#hud-level-name')).toContainText('关卡 1');
     await expect(page.locator('#hud-score')).toHaveText('000000');
-  });
+    await expect(page.locator('#game-tip-banner')).toBeVisible();
 
-  test('3. 关卡编辑器功能与 40px 网格对齐', async ({ page }) => {
-    // 进入游戏并打开编辑器
-    await page.locator('#btn-start-game').click();
-    await page.locator('.level-card-btn').first().click();
-
-    await page.locator('#btn-editor-toggle').click();
-    await expect(page.locator('#level-editor-panel')).toBeVisible();
-
-    // 点击画布添加障碍物
-    await page.mouse.click(400, 300);
-    await page.mouse.click(440, 300);
-
-    // 退出编辑器
-    await page.locator('#btn-editor-exit').click();
-    await expect(page.locator('#level-editor-panel')).toBeHidden();
-  });
-
-  test('4. 弹弓拖拽抛射与技能触发流程无报错', async ({ page }) => {
-    await page.locator('#btn-start-game').click();
-    await page.locator('.level-card-btn').first().click();
-
-    // 模拟弹弓拉伸发射
-    await page.mouse.move(220, 440);
-    await page.mouse.down();
-    await page.mouse.move(120, 500, { steps: 5 });
-    await page.waitForTimeout(200);
-    await page.mouse.up();
-
-    // 触发技能并等待物理结算
-    await page.waitForTimeout(300);
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(2000);
-  });
-
-  test('5. 窗口防抖 Resize 不影响 Canvas 计算', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await page.waitForTimeout(400); // 触发 300ms debounce
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await page.waitForTimeout(400);
-
-    const canvas = page.locator('#game-canvas');
-    await expect(canvas).toBeVisible();
-  });
-
-  test('6. 蓝鸟分裂子弹不能再次触发技能', async ({ page }) => {
-    await page.locator('#btn-start-game').click();
-
-    // 进入第 4 关（首鸟为蓝鸟）
-    await page.locator('.level-card-btn').nth(3).click();
-
-    const anchor = await page.evaluate(() => window.gameApp.slingshot.anchor);
-    await page.mouse.move(anchor.x, anchor.y);
-    await page.mouse.down();
-    await page.mouse.move(anchor.x - 80, anchor.y + 40, { steps: 6 });
-    await page.waitForTimeout(150);
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-
-    const beforeCount = await page.evaluate(() => window.gameApp.flyingBirds.length);
-
-    // 分裂：生成 2 颗子鸟
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(200);
-
-    const afterSplit = await page.evaluate((before) => {
+    const dragCoords = await page.evaluate(() => {
       const app = window.gameApp;
+      const { x, y } = app.slingshot.anchor;
       return {
-        count: app.flyingBirds.length,
-        subBirds: app.flyingBirds.slice(before).map(b => b.canTriggerAbility)
+        start: app.worldToScreen(x, y),
+        end: app.worldToScreen(x - 75, y + 35)
       };
-    }, beforeCount);
-
-    expect(afterSplit.count - beforeCount).toBe(2);
-    afterSplit.subBirds.forEach(canTrigger => {
-      expect(canTrigger).toBe(false);
     });
 
-    // 再次触发技能不应产生新的分裂子弹
+    await page.mouse.move(dragCoords.start.x, dragCoords.start.y);
+    await page.mouse.down();
+    await page.mouse.move(dragCoords.end.x, dragCoords.end.y, { steps: 8 });
+
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.slingshot.isDragging))
+      .toBe(true);
+
+    await page.mouse.up();
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const app = window.gameApp;
+          const bird = app.activeBird;
+          return {
+            flyingCount: app.flyingBirds.length,
+            vx: bird ? bird.body.velocity.x : 0,
+            hasCurrentBird: Boolean(app.slingshot.currentBird),
+            state: app.state
+          };
+        })
+      )
+      .toMatchObject({
+        flyingCount: 1,
+        hasCurrentBird: false,
+        state: 'settling'
+      });
+
+    const launchVx = await page.evaluate(() => window.gameApp.activeBird?.body?.velocity?.x ?? 0);
+    expect(launchVx).toBeGreaterThan(10);
+
+    // Dismiss tip banner via close button and confirm it stays hidden
+    await page.locator('#btn-tip-dismiss').click();
+    await expect(page.locator('#game-tip-banner')).toBeHidden();
+  });
+
+  test('3. Bird abilities: BombBird detonates on L3 and BluesBird splits cleanly on L4', async ({ page }) => {
+    // --- Level 3: BombBird (type === 'black') ---
+    await page.locator('#btn-start-game').click();
+    await page.locator('.level-card-btn').nth(2).click();
+    await expect(page.locator('#hud-level-name')).toContainText('关卡 3');
+
+    const l3BirdType = await page.evaluate(() => window.gameApp.slingshot.currentBird?.type);
+    expect(l3BirdType).toBe('black');
+
+    const l3Coords = await page.evaluate(() => {
+      const app = window.gameApp;
+      const { x, y } = app.slingshot.anchor;
+      return {
+        start: app.worldToScreen(x, y),
+        end: app.worldToScreen(x - 75, y + 40)
+      };
+    });
+
+    await page.mouse.move(l3Coords.start.x, l3Coords.start.y);
+    await page.mouse.down();
+    await page.mouse.move(l3Coords.end.x, l3Coords.end.y, { steps: 6 });
+    await page.mouse.up();
+
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.activeBird?.state))
+      .toBe('flying');
+
+    // Position bomb adjacent to the first pig and trigger detonation via Space
+    const pigsBefore = await page.evaluate(() => {
+      const app = window.gameApp;
+      const pigPos = app.pigs[0].body.position;
+      app.activeBird.setPos(pigPos.x - 10, pigPos.y - 10);
+      return app.pigs.length;
+    });
+
     await page.keyboard.press('Space');
-    await page.waitForTimeout(200);
+
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const app = window.gameApp;
+          const b = app.activeBird;
+          return {
+            abilityUsed: Boolean(b?.abilityUsed),
+            removed: Boolean(b?.removed),
+            inWorld: b ? app.physics.getBodies().includes(b.body) : false,
+            pigsCount: app.pigs.length
+          };
+        })
+      )
+      .toMatchObject({
+        abilityUsed: true,
+        removed: true,
+        inWorld: false
+      });
+
+    const pigsAfter = await page.evaluate(() => window.gameApp.pigs.length);
+    expect(pigsAfter).toBeLessThan(pigsBefore);
+
+    // --- Level 4: BluesBird splits into 3 with non-retriggerable sub-birds ---
+    await page.locator('#btn-menu').click();
+    await page.locator('.level-card-btn').nth(3).click();
+    await expect(page.locator('#hud-level-name')).toContainText('关卡 4');
+
+    const l4Coords = await page.evaluate(() => {
+      const app = window.gameApp;
+      const { x, y } = app.slingshot.anchor;
+      return {
+        start: app.worldToScreen(x, y),
+        end: app.worldToScreen(x - 80, y + 40)
+      };
+    });
+
+    await page.mouse.move(l4Coords.start.x, l4Coords.start.y);
+    await page.mouse.down();
+    await page.mouse.move(l4Coords.end.x, l4Coords.end.y, { steps: 6 });
+    await page.mouse.up();
+
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.activeBird?.state))
+      .toBe('flying');
+
+    await page.keyboard.press('Space');
+
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.flyingBirds.length))
+      .toBe(3);
+
+    const subBirdFlags = await page.evaluate(() =>
+      window.gameApp.flyingBirds.slice(1).map((b) => b.canTriggerAbility)
+    );
+    expect(subBirdFlags).toEqual([false, false]);
+
+    // Second Space must not spawn more sub-birds
+    await page.keyboard.press('Space');
     const finalCount = await page.evaluate(() => window.gameApp.flyingBirds.length);
-    expect(finalCount).toBe(afterSplit.count);
+    expect(finalCount).toBe(3);
+  });
+
+  test('4. Non-destructive viewport resize & mobile viewport compatibility', async ({ page }) => {
+    await page.locator('#btn-start-game').click();
+    await page.locator('.level-card-btn').nth(1).click();
+    await expect(page.locator('#hud-level-name')).toContainText('关卡 2');
+
+    // Mutate score and verify resize preserves active level & score across debounce
+    await page.evaluate(() => {
+      window.gameApp.score = 12345;
+      window.gameApp._updateHUD();
+    });
+    await expect(page.locator('#hud-score')).toHaveText('012345');
+
+    await page.setViewportSize({ width: 960, height: 600 });
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.viewport.cssWidth))
+      .toBe(960);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.viewport.cssWidth))
+      .toBe(390);
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.viewport.cssWidth))
+      .toBe(1280);
+
+    const preserved = await page.evaluate(() => ({
+      levelId: window.gameApp.currentLevelData?.id,
+      score: window.gameApp.score,
+      blocks: window.gameApp.blocks.length
+    }));
+    expect(preserved.levelId).toBe(2);
+    expect(preserved.score).toBe(12345);
+    expect(preserved.blocks).toBeGreaterThan(0);
+    await expect(page.locator('#hud-score')).toHaveText('012345');
+  });
+
+  test('5. Level Editor: placement, undo/redo, eraser, invalid JSON guard & custom play isolation', async ({ page }) => {
+    await page.locator('#btn-start-game').click();
+    await page.locator('.level-card-btn').first().click();
+
+    // Open editor from HUD (HUD should hide while editing)
+    await page.locator('#btn-editor-toggle').click();
+    await expect(page.locator('#level-editor-panel')).toBeVisible();
+    await expect(page.locator('#hud-overlay')).toBeHidden();
+
+    const placeBlockPt = await page.evaluate(() => window.gameApp.worldToScreen(803, 608));
+    const placePigPt = await page.evaluate(() => window.gameApp.worldToScreen(922, 611));
+
+    // Place a wood block (40x40) flush to GROUND_Y = 630
+    await page.mouse.click(placeBlockPt.x, placeBlockPt.y);
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.editor.editorBlocks.length))
+      .toBe(1);
+
+    // Place a normal pig flush to GROUND_Y = 630
+    await page.locator('.btn-tool[data-tool="pig-normal"]').click();
+    await page.mouse.click(placePigPt.x, placePigPt.y);
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.editor.editorPigs.length))
+      .toBe(1);
+
+    // Undo / Redo
+    await page.locator('#btn-editor-undo').click();
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.editor.editorPigs.length))
+      .toBe(0);
+    await page.locator('#btn-editor-redo').click();
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.editor.editorPigs.length))
+      .toBe(1);
+
+    // Eraser removes block on click, then undo restores it
+    await page.locator('.btn-tool[data-tool="eraser"]').click();
+    await page.mouse.click(placeBlockPt.x, placeBlockPt.y);
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.editor.editorBlocks.length))
+      .toBe(0);
+    await page.locator('#btn-editor-undo').click();
+    await expect
+      .poll(() => page.evaluate(() => window.gameApp.editor.editorBlocks.length))
+      .toBe(1);
+
+    // Invalid JSON import via filechooser shows error toast without crashing or mutating state
+    const [fileChooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#btn-editor-import').click()
+    ]);
+    await fileChooser.setFiles({
+      name: 'invalid.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ blocks: {}, pigs: 1 }))
+    });
+
+    await expect(page.locator('#toast-container .toast-error')).toBeVisible();
+    const countsAfterInvalid = await page.evaluate(() => ({
+      blocks: window.gameApp.editor.editorBlocks.length,
+      pigs: window.gameApp.editor.editorPigs.length
+    }));
+    expect(countsAfterInvalid).toEqual({ blocks: 1, pigs: 1 });
+
+    // Play custom level: verify flush GROUND_Y alignment & custom victory does NOT pollute L1 progress
+    const progressBefore = await page.evaluate(() => localStorage.getItem('angry_birds_progress'));
+    await page.locator('#btn-editor-play').click();
+    await expect(page.locator('#level-editor-panel')).toBeHidden();
+    await expect(page.locator('#hud-overlay')).toBeVisible();
+
+    const customCheck = await page.evaluate(() => {
+      const app = window.gameApp;
+      const b = app.blocks[0];
+      const p = app.pigs[0];
+      return {
+        isCustomLevel: app.isCustomLevel,
+        birds: app.currentLevelData.birds,
+        blockBottom: b.body.position.y + b.height / 2,
+        pigBottom: p.body.position.y + p.radius
+      };
+    });
+    expect(customCheck.isCustomLevel).toBe(true);
+    expect(customCheck.birds).toEqual(['red', 'yellow', 'black', 'blue']);
+    expect(Math.abs(customCheck.blockBottom - 630)).toBeLessThan(1);
+    expect(Math.abs(customCheck.pigBottom - 630)).toBeLessThan(1);
+
+    // Trigger custom victory and ensure preset localStorage progress is untouched
+    await page.evaluate(() => {
+      window.gameApp.triggerLevelVictory();
+    });
+    await expect(page.locator('#game-over-modal')).toBeVisible();
+    await expect(page.locator('#btn-result-next')).toBeHidden();
+
+    const progressAfter = await page.evaluate(() => localStorage.getItem('angry_birds_progress'));
+    expect(progressAfter).toBe(progressBefore);
+  });
+
+  test('6. Game-over modal: score sum integrity & conditional Next button visibility', async ({ page }) => {
+    await page.locator('#btn-start-game').click();
+    await page.locator('.level-card-btn').first().click();
+
+    // Defeat: #btn-result-next must be hidden; pig + block + bird === total
+    await page.evaluate(() => {
+      window.gameApp.ui.showGameOver(false, 5000, 0, 6500, 0, 1500);
+    });
+    await expect(page.locator('#game-over-modal')).toBeVisible();
+    await expect(page.locator('#btn-result-next')).toBeHidden();
+    await expect(page.locator('#stat-pig-score')).toHaveText('5000');
+    await expect(page.locator('#stat-block-score')).toHaveText('1500');
+    await expect(page.locator('#stat-bird-bonus')).toHaveText('0');
+    await expect(page.locator('#stat-total-score')).toHaveText('6500');
+
+    // Victory on Level 1: #btn-result-next visible; 10000 + 2500 + 20000 === 32500
+    await page.evaluate(() => {
+      window.gameApp.ui.showGameOver(true, 10000, 20000, 32500, 3, 2500);
+    });
+    await expect(page.locator('#btn-result-next')).toBeVisible();
+    await expect(page.locator('#stat-pig-score')).toHaveText('10000');
+    await expect(page.locator('#stat-block-score')).toHaveText('2500');
+    await expect(page.locator('#stat-bird-bonus')).toHaveText('20000');
+    await expect(page.locator('#stat-total-score')).toHaveText('32500');
+
+    // Victory on final level (Level 20): #btn-result-next hidden
+    await page.evaluate(() => {
+      window.gameApp.loadLevel(19);
+      window.gameApp.ui.showGameOver(true, 15000, 10000, 27000, 2, 2000);
+    });
+    await expect(page.locator('#btn-result-next')).toBeHidden();
   });
 });

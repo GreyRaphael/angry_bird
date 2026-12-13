@@ -1,65 +1,65 @@
-# 🐦 Angry Birds HTML5 - 愤怒的小鸟 2D 物理增强版 `v1.1.0`
+# 🐦 Angry Birds HTML5 - 愤怒的小鸟 2D 物理版 `v1.2.0`
 
-> 基于 HTML5 Canvas + Matter.js 刚体物理引擎 + Web Audio API 纯代码合成音效打造的现代 Web 2D 破坏体验。
+> 基于 HTML5 Canvas + Matter.js 刚体物理引擎 + Web Audio API 纯代码合成音效打造的现代 Web 2D 物理破坏游戏。
 
 ![License](https://img.shields.io/badge/license-ISC-blue.svg)
-![Version](https://img.shields.io/badge/version-1.1.0-emerald.svg)
+![Version](https://img.shields.io/badge/version-1.2.0-emerald.svg)
 ![Vite](https://img.shields.io/badge/build-Vite%208.2-purple.svg)
-![Playwright](https://img.shields.io/badge/testing-Playwright%20E2E-green.svg)
+![Playwright](https://img.shields.io/badge/testing-Node%20%2B%20Playwright-green.svg)
 
 ---
 
 ## 🌟 项目特性
 
-### 1. ⚙️ 高真实度 2D 刚体物理系统
-* **Matter.js 引擎集成**：模拟重力、碰撞摩擦力、反弹系数与动量传递。
-* **物理冲击力计算**：根据相对碰撞速度与物体质量实时计算碰撞冲击力（Impulse），动态扣减方块与敌人 HP。
-* **黑鸟爆炸力场**：应用径向爆炸冲量公式，根据距离计算衰减冲量与结构伤害。
+### 1. ⚙️ 2D 刚体物理系统与统一虚拟视口
+* **1280×720 虚拟世界 + HiDPI 自适应**：通过 `GameApp` 统一坐标映射（`screenToWorld` / `worldToScreen`）和 DPR 缩放，在任意屏幕比例下保持物理一致，窗口缩放不再重置关卡进度。
+* **Matter.js 0.19.0 物理调优**：启用刚体休眠（`enableSleeping: true`）、8 轮位置迭代求解与延迟队列移除（`queueRemoveBody` / `flushRemovals`），所有 20 个预设关卡开局稳定无自毁。
+* **法向碰撞冲量与爆炸冲击波**：按碰撞法线方向相对速度与约化质量计算真实冲量；黑鸟爆炸施加径向衰减冲击波（速度封顶防穿透）并直接结算范围伤害。
+* **半隐式 Verlet 轨迹预测**：`Slingshot` 预测算法与 Matter.js 步进积分严格一致，左半球前向约束避免反向发射与角度跳变。
 
-### 2. 🐦 丰富的小鸟技能机制
-* 🔴 **红鸟 (Red)**：基础物理碰撞，具备平衡的质量与打击力。
-* 🟡 **黄鸟 (Chuck)**：空中飞行时触发二次极速冲刺，穿透力极强。
-* 🖤 **黑鸟 (Bomb)**：爆炸范围打击，产生 220px 物理冲击波并触发震撼烟火粒子。
-* 🔵 **蓝鸟 (Blues)**：空中一分为三，以不同角度散射攻击多目标，分裂子弹具备全生命周期渲染与物理清理。
+### 2. 🐦 4 种小鸟与 20 个递进预设关卡
+* 🔴 **红鸟 (`RedBird`)**：均衡物理撞击（`density = 0.003`）。
+* 🟡 **黄鸟 (`ChuckBird`)**：空中触发二次极速冲刺（速度封顶防穿墙，`density = 0.0028`）。
+* 🖤 **黑鸟 (`BombBird`)**：高密度重击（`density = 0.005`），支持碰撞前/后主动引爆 220px 范围冲击波。
+* 🔵 **蓝鸟 (`BluesBird`)**：空中沿飞行法向无重叠分裂为 3 只小鸟，共享负碰撞组且子鸟不可二次分裂。
+* **20 个预置关卡**：涵盖木块、冰块、石块结构与普通猪、头盔猪、猪国王组合，所有星级阈值均经过可达性校验。
 
-### 3. 🎨 渲染与粒子性能优化
-* **高清 Canvas 2D 矢量渲染**：支持平滑的动态云层背景、地面草地、弹弓轨迹线预测与小鸟动画。
-* **Swap-to-Back + Pop 粒子系统**：粒子消亡删除算法时间复杂度优化为 \(O(1)\)，在密集爆炸与碎片抛射时始终保持 60 FPS 流畅帧率。
+### 3. 🎨 渲染与粒子系统优化
+* **离屏缓存环境渲染 (`EnvironmentRenderer`)**：渐变夜空、远山与草地按缩放倍率缓存至离屏 Canvas，消除每帧重复渐变绘制。
+* **对象池 + Swap-Pop 粒子系统 (`ParticleSystem`)**：固定上限对象池（400 粒子 / 40 浮动文字）与 `O(1)` Swap-Pop 回收，支持基于 `dt` 的帧率无关积分与空画布脏标记跳过。
+* **零外部阻塞资源 & 按需分包**：无外链阻塞字体；`canvas-confetti` 按需懒加载，`matter-js` 独立打包为 vendor chunk。
 
-### 4. 🎵 纯 Web Audio 声音合成器 (SoundSynthesizer)
-* 无需外挂音频文件，使用 OscillatorNode / NoiseBuffer 实时合成皮筋拉伸、空气嗖嗖声、材质碰撞声、爆炸声与猪消除啵啵声。
-* **音效限流机制 (Audio Throttling)**：多物体链式倒塌时自动限流防破音与 CPU 飙升。
+### 4. 🎵 纯 Web Audio 声音合成器 (`SoundSynthesizer`)
+* 零外部音频文件，纯 Web Audio API 合成拉伸、发射、加速、爆炸、分裂、分材质撞击、猪消除、按钮点击及胜负音效。
+* 经由 `masterGain` + `DynamicsCompressorNode` 限幅防爆音，预生成可复用白噪音缓冲，支持按材质独立限流与 `AudioContext` 挂起态保护。
 
-### 5. 🛠️ 自定义关卡编辑器 (Level Editor)
-* **40px 自动网格吸附**：摆放方块与绿猪自动贴合网格交叉点，实现可视化精准对齐。
-* **丰富元素库**：提供木块 (Wood)、冰块 (Glass)、石块 (Stone) 及正方/横板/竖板等形状；提供普通猪、头盔猪、猪国王等不同 HP 敌人。
-* **JSON 导出/导入/试玩**：支持实时试玩自定义关卡，并提供 JSON 数据的保存与导入。
+### 5. 🛠️ 增强版关卡编辑器 (`LevelEditor`)
+* **对齐 `GROUND_Y` 的 40px 网格吸附**：摆放方块与绿猪自动贴合地面网格，内置弹弓禁放区提示与防重叠检查。
+* **完整编辑体验**：支持实时幽灵预览、AABB 精确橡皮擦、撤销/重做（`Ctrl+Z` / `Ctrl+Y`）、清空画板及不同类型绿猪可视化区分。
+* **严格校验的 JSON 导入/导出与安全试玩**：通过 `validateLevelData` 校验结构、维度和枚举并兼容旧版 `'bomb'` 标记；自定义关卡试玩与预设关卡 `localStorage` 进度完全隔离。
 
-### 6. 🧪 Playwright 自动化 E2E 测试工程
-* 配套标准的 [playwright.config.js](playwright.config.js) 配置文件与 [tests/game.spec.js](tests/game.spec.js) 断言测试套件。
-* 覆盖 Canvas 挂载、关卡切换、编辑器吸附、抛射与技能触发、防抖 Resize 及 LocalStorage 容错 5 大核心流程。
+### 6. 🧪 自动化单元测试与 Playwright E2E 测试
+* **Node 单元测试 (`tests/unit.test.js`)**：使用 Node 内置 `node:test`，零额外依赖，覆盖全部 20 关几何/重叠/星级/Matter.js 120 步稳定性、`LevelManager` 容错校验、4 种小鸟/弹弓 Verlet 精度以及粒子与音效不变式。
+* **Playwright E2E 测试 (`tests/game.spec.js`)**：自动捕获并断言零 `console.error` 与零 `pageerror`，覆盖 20 关网格渲染、`localStorage` 容错、真实弹弓发射、黑鸟/蓝鸟技能、无损缩放、编辑器完整工作流与结算弹窗校验。
 
 ---
 
 ## 🛠️ 技术栈
 
-* **前端框架/构建工具**：[Vite](https://vitejs.dev/) + ES6 Modules
-* **物理引擎**：[Matter.js](https://brm.io/matter-js/)
-* **特效工具**：`canvas-confetti` (胜利彩带)
-* **音频驱动**：Web Audio API 原生合成
-* **测试自动化**：[Playwright](https://playwright.dev/)
+* **构建工具**：[Vite 8.2](https://vitejs.dev/) + ES Modules
+* **物理引擎**：[Matter.js 0.19.0](https://brm.io/matter-js/)
+* **胜利特效**：`canvas-confetti`（按需懒加载）
+* **音频引擎**：Web Audio API 原生合成
+* **自动化测试**：Node `node:test` + [Playwright](https://playwright.dev/)
 
 ---
 
 ## 🚀 快速开始
 
-### 1. 环境准备
-推荐使用 `pnpm` 作为包管理器：
+### 1. 安装依赖
+推荐使用 `pnpm`：
 ```bash
-# 克隆/进入项目目录
 cd angry_bird
-
-# 安装项目依赖
 pnpm install
 ```
 
@@ -69,18 +69,25 @@ pnpm run dev
 ```
 启动后在浏览器访问 `http://localhost:3000` 即可开始游戏。
 
-### 3. 构建生产包
+### 3. 构建生产包与本地预览
 ```bash
 pnpm run build
+pnpm run preview
 ```
-编译产物将存放在 `dist/` 目录。
+编译产物位于 `dist/` 目录，默认配置相对路径 `base: './'`，可直接部署到任意子路径静态托管服务。
 
-### 4. 运行 Playwright 自动化测试
+### 4. 运行测试与全量验证
 ```bash
-# 运行标准 Playwright 断言测试套件
+# 源码语法检查
+pnpm run check
+
+# 运行 Node 单元测试（含 20 关 Matter.js 物理稳定性测试）
+pnpm run test:unit
+
+# 运行 Playwright 端到端浏览器测试
 pnpm test
 
-# 运行全流程单文件浏览器验证脚本并更新验证截图
+# 一键执行全流程验证（语法检查 + 单元测试 + 生产构建 + E2E 测试）
 pnpm run verify
 ```
 
@@ -88,9 +95,9 @@ pnpm run verify
 
 ## 🎮 游戏操作说明
 
-* **拖拽弹弓**：鼠标按住（或触摸屏按住）小鸟向后拉伸，调整角度与力度后松开触发发射。
-* **触发技能**：小鸟在空中飞行过程中，**按下【空格键】** 或 **点击屏幕** 即可释放专属技能。
-* **重新开始 / 主菜单**：点击顶部 HUD 按钮可随时重新加载关卡或切换至主菜单。
+* **拖拽弹弓**：鼠标或触屏按住小鸟向后拖拽瞄准，松开发射。
+* **触发技能**：小鸟飞行中按 **【空格键】** 或 **点击/轻触画布** 触发专属技能（黄鸟加速、黑鸟爆炸、蓝鸟分裂）。
+* **关卡编辑器**：点击主菜单或顶部 HUD「关卡编辑器」进入；支持 `Ctrl/Cmd+Z` 撤销、`Ctrl/Cmd+Y` 重做、`Escape` 退出或关闭弹窗。
 
 ---
 
@@ -98,48 +105,47 @@ pnpm run verify
 
 ```text
 angry_bird/
-├── index.html                  # 页面主入口 (HTML5 & UI Modal 结构)
-├── package.json                # 项目依赖与 npm scripts
-├── playwright.config.js        # Playwright E2E 测试配置文件
-├── vite.config.js              # Vite 构建配置
-├── .gitignore                  # Git 忽略文件配置
-├── src/                        # 源代码目录
-│   ├── main.js                 # 游戏启动入口
-│   ├── style.css               # 游戏全局 CSS 样式 (Modal, HUD, Editor)
+├── index.html                        # 页面主入口 (Canvas、HUD、Modal、Editor、Toast)
+├── package.json                      # 依赖与脚本配置
+├── playwright.config.js              # Playwright E2E 测试配置
+├── vite.config.js                    # Vite 构建与分包配置
+├── .gitignore                        # Git 忽略规则
+├── src/
+│   ├── main.js                       # 游戏启动入口
+│   ├── style.css                     # 响应式全局样式 (HUD、Modal、Editor、Toast、A11y)
 │   ├── audio/
-│   │   └── SoundSynthesizer.js # Web Audio 纯代码合成音效系统
+│   │   └── SoundSynthesizer.js       # Web Audio 合成器与动态压缩限幅
 │   ├── core/
-│   │   ├── GameApp.js          # 游戏主逻辑控制器 (循环、状态评估、事件监听)
-│   │   └── PhysicsWorld.js     # Matter.js 物理世界与碰撞事件封装
+│   │   ├── GameApp.js                # 主循环、固定步长调度与状态机
+│   │   ├── PhysicsWorld.js           # Matter.js 封装、休眠调优与爆炸冲量
+│   │   ├── CollisionDamageSystem.js  # 碰撞伤害映射与延迟销毁队列
+│   │   ├── EnvironmentRenderer.js    # 离屏缓存背景与地形渲染
+│   │   └── InputController.js        # 统一指针/键盘事件与防抖缩放监听
 │   ├── game/
-│   │   ├── Bird.js             # 小鸟基类
-│   │   ├── BirdTypes.js        # 红/黄/黑/蓝小鸟子类实现
-│   │   ├── Block.js            # 结构方块 (木/冰/石) 与 HP 渲染
-│   │   ├── Pig.js              # 绿猪敌人 (普通/头盔/猪国王)
-│   │   ├── Slingshot.js        # 弹弓拉伸、皮筋绘制与抛物线预测
-│   │   └── ParticleSystem.js   # 烟雾、羽毛、碎片与得分浮动粒子
+│   │   ├── Bird.js                   # 小鸟基类与碰撞组定义
+│   │   ├── BirdTypes.js              # 红/黄/黑/蓝小鸟多态技能实现
+│   │   ├── Block.js                  # 木/冰/石方块材质与破损渲染
+│   │   ├── Pig.js                    # 普通/头盔/猪国王敌人
+│   │   ├── Slingshot.js              # 弹弓约束与 Verlet 轨迹预测
+│   │   └── ParticleSystem.js         # 对象池 + Swap-Pop 粒子与浮动得分
 │   ├── levels/
-│   │   ├── LevelData.js        # 预设关卡布局数据
-│   │   └── LevelManager.js     # 关卡加载、关卡解锁与 LocalStorage 进度管理
+│   │   ├── LevelData.js              # 20 个预置关卡数据与枚举常量
+│   │   └── LevelManager.js           # 关卡进度管理、数据校验与 localStorage 容错
 │   └── ui/
-│       ├── LevelEditor.js      # 关卡编辑器逻辑 (网格吸附、放置、抹除)
-│       └── UIManager.js        # HUD 更新、Modal 弹窗显隐与胜利动画
-├── scripts/                    # 自动化脚本与独立验证工具
-│   ├── verify_playwright.js    # Playwright 独立浏览器 E2E 验证脚本
-│   └── ...                     # 其它辅助测试脚本
-└── tests/                      # Playwright 自动化测试用例
-    └── game.spec.js            # 5 大核心功能断言规范脚本
+│       ├── LevelEditor.js            # 关卡编辑器（对齐网格、幽灵预览、撤销重做、导入导出）
+│       └── UIManager.js              # HUD、Modal、Toast 通知与懒加载胜利彩带
+└── tests/
+    ├── unit.test.js                  # Node 单元测试与 20 关物理稳定性验证
+    └── game.spec.js                  # Playwright E2E 自动化测试套件
 ```
 
 ---
 
-## 📝 更新日志 (Changelog)
+## 📝 更新日志
 
-### `v1.1.0` (2026-08-06)
-* ✨ **Playwright 测试工程化**：建立 `playwright.config.js` 与 `tests/game.spec.js` 规范断言套件，新增 `pnpm test` 与 `pnpm run verify` 命令。
-* 🐛 **蓝鸟子弹追踪修复**：新增 `flyingBirds` 全生命周期管理，修复分裂子弹渲染、尾迹粒子及物理 Body 残留清理 (P0)。
-* ⚡ **粒子渲染性能大增**：粒子系统升级为 Swap-to-Back + Pop 算法，彻底解决爆炸帧率卡顿 (O(n²) → O(n))。
-* 🛠️ **编辑器网格吸附**：放置物体自动 40px 网格对齐，解决非整数坐标重叠与像素错位。
-* 🔊 **音频防抖限流**：SoundSynthesizer 新增多音效播放时间间隔限制，避免多重碰撞破音。
-* 📱 **移动端触摸优化**：更新 Touch 事件 `passive: false`，解决弹弓拉伸时整页滑动问题。
-* 📂 **工程目录规范化**：归类根目录文件至 `scripts/`，配置完善的 `.gitignore`。
+### `v1.2.0`
+* 🏗️ **核心架构解耦**：将 `GameApp` 拆分为 `PhysicsWorld`、`CollisionDamageSystem`、`EnvironmentRenderer` 与 `InputController`，引入 `1280×720` 统一虚拟视口与无损缩放。
+* ⚖️ **物理与关卡修复**：修复 20 个预置关卡几何与星级阈值、`'bomb' -> 'black'` 鸟种映射、小鸟密度保留、蓝鸟法向分裂与 Verlet 轨迹精准对齐。
+* ⚡ **音频与渲染优化**：粒子系统升级为固定上限对象池 + `dt` 缩放；`SoundSynthesizer` 增加动态压缩器、预生成噪声缓冲与挂起态防护；`canvas-confetti` 改为懒加载，`matter-js` 独立分包。
+* 🛠️ **UI 与编辑器强化**：修复编辑器跨分辨率对齐、自定义关卡隔离、严格 JSON 校验、撤销/重做、幽灵预览、非阻塞 Toast 及移动端响应式与无障碍支持。
+* 🧪 **测试工程化**：新增 `tests/unit.test.js`，重构 `tests/game.spec.js`（零错误断言与状态轮询），清理历史临时脚本并整合 `pnpm run verify`。

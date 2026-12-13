@@ -217,9 +217,6 @@ importers:
       '@playwright/test':
         specifier: ^1.62.1
         version: 1.62.1
-      playwright:
-        specifier: ^1.62.1
-        version: 1.62.1
       vite:
         specifier: ^8.2.0
         version: 8.2.0

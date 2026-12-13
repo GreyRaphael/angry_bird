@@ -5,9 +5,11 @@ node_modules
 dist
 
 # Testing & Artifacts
-test-results
-playwright-report
-*.png
+test-results/
+playwright-report/
+playwright_verification.png
+playwright_logic_verification.png
+*.screenshot.png
 
 # System & IDE
 .DS_Store
