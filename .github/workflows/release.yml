@@ -1,0 +1,47 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Syntax check & unit tests
+        run: |
+          pnpm run check
+          pnpm run test:unit
+
+      - name: Build
+        run: pnpm build
+
+      - name: Package dist
+        run: |
+          cd dist
+          zip -r "../angry_bird-${GITHUB_REF_NAME}.zip" .
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "愤怒的小鸟 ${{ github.ref_name }}"
+          body_path: RELEASE_NOTES.md
+          files: angry_bird-${{ github.ref_name }}.zip
